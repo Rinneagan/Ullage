@@ -302,10 +302,17 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 | **v0.1** | 3–5 | Schema, geometry, power/blend/heat correlations, batch+semibatch ODE, F1, F2, F3, F8, deterministic scan, CLI text output | Methods §2–3 |
 | **v0.2** | 6–7 | Meso/micromixing (F4, F5) + competitive-consecutive kinetics; Bourne / Villermaux–Dushman cases | **RQ1** |
 | **v0.3** ✅ | 8–9 | Monte Carlo, P(fail) curves, V_crit distribution, Sobol | **RQ3** |
-| **v0.4** | 10–11 | T2 MCMT case, Bechamp case, HTML report | **RQ2, RQ4** |
+| **v0.4** (T2 ✅) | 10–11 | T2 MCMT case, Bechamp case, HTML report | **RQ2, RQ4** |
 | **v0.5** | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
 | **v1.0** | 14–16 | Docs, correlation table, benchmark dataset release, Zenodo DOI | Submission + JOSS paper |
 
+> **v0.4, T2 case (2026-12-02):** `cases/t2_mcmt/` is an open-data reconstruction of the 2007 T2
+> Laboratories runaway from the CSB report and the CCPS RAST case study. Ullage flags the process as
+> Stoessel class 5 from lab scale (independent of the assumed kinetics), reproduces the lab-vs-plant
+> cooling difference, and gives a time to runaway of 5.5–10 min against ~10 min observed. Gaps exposed:
+> no pressure/relief model, the decomposition is a T_D24 limit only, isothermal operation, assumed
+> kinetics (replace with Willey et al. 2011). See `cases/t2_mcmt/SOURCE.md`.
+>
 > **v0.3 as built (2026-12-02):** `src/ullage/uncertainty.py`. Latin-hypercube sampling of every input
 > with a distribution plus three model-uncertainty factors (heat transfer, power number, blend time;
 > lognormal, median 1, project-default spreads documented in `schema.UncertaintySettings`). Samples run

@@ -83,6 +83,12 @@ exceed it) or `closed` (`MTT` is the temperature at the pressure limit, and noth
 Any key parameter can carry uncertainty, for example
 `Ea: {dist: normal, mean: 60 kJ/mol, sd: 5 kJ/mol}` (used from v0.3).
 
+## Validation cases
+
+| Case | What happened | Ullage result | Details |
+|---|---|---|---|
+| T2 Laboratories, 2007 | Runaway after cooling failure; 4 deaths | Flagged Stoessel class 5 from lab scale; time to runaway and lab-vs-plant cooling consistent with the CSB record | [cases/t2_mcmt/SOURCE.md](cases/t2_mcmt/SOURCE.md) |
+
 ## Project documents
 
 - [Literature review and novelty check](docs/literature-review.md)
