@@ -15,8 +15,9 @@ TMR_24H = 24 * 3600.0
 
 @correlation(
     "tmr_adiabatic",
-    source="Semenov/Townsend & Tou (1980) zero-order approximation; Stoessel, Thermal Safety of Chemical Processes (2008)",
-    notes="TMR_ad = cp R T^2 / (q(T) Ea). Assumes zero-order decomposition kinetics.",
+    source="Townsend & Tou (1980); Frank-Kamenetskii; Stoessel, Thermal Safety of Chemical Processes (2008/2020)",
+    status="cross-checked",
+    notes="TMR_ad = cp R T^2 / (q(T) Ea). Zero-order approximation; conservative (shorter than real TMR).",
 )
 def tmr_adiabatic(T: float, q_T: float, cp: float, Ea: float) -> float:
     """Adiabatic time to maximum rate (s), from heat-release rate q_T (W/kg) at T (K)."""

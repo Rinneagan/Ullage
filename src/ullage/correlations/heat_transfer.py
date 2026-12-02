@@ -11,18 +11,22 @@ from __future__ import annotations
 
 from ullage.correlations.registry import correlation
 
-# TODO-verify impeller constants against Handbook of Industrial Mixing (2004), ch. 14.
+# Cross-check record: docs/verification.md. Published jacket correlations differ by up to
+# a factor of ~3 at a given Re (VDI Heat Atlas comparison), so treat C as uncertain.
 C_HEAT = {
-    "rushton": 0.74,
-    "pitched_blade": 0.53,
-    "hydrofoil": 0.31,
-    "retreat_curve": 0.33,
+    "rushton": 0.54,  # cross-checked: Perry's 9th Table 18-1 (via checalc) + CPE 2021 paper. Dream (1999) gives 0.74.
+    "pitched_blade": 0.53,  # TODO-verify: one source (Perry's Table 18-1 via checalc)
+    "hydrofoil": 0.54,  # TODO-verify: no hydrofoil-specific value found; propeller value used as proxy
+    "retreat_curve": 0.33,  # TODO-verify: one source (Dream 1999, Chem. Eng., via checalc)
 }
 
 
 @correlation(
     "inside_film_coefficient",
-    source="Nu = C Re^(2/3) Pr^(1/3); C by impeller, Handbook of Industrial Mixing (2004), ch. 14",
+    source=(
+        "Nu = C Re^(2/3) Pr^(1/3) (mu/mu_w)^m; Perry's 9th ed. Eq. 18-11 and Table 18-1 "
+        "(Chilton, Drew & Jebens 1944; Uhl 1955; Brooks & Su 1959); Dream (1999) for retreat curve"
+    ),
     valid={"Re": (400.0, None)},
     notes="Viscosity-ratio correction (mu/mu_w)^0.14 set to 1.",
 )

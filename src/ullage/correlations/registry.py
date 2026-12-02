@@ -15,7 +15,10 @@ from dataclasses import dataclass, field
 from functools import wraps
 from typing import Callable, Iterator, Literal
 
-Status = Literal["verified", "TODO-verify"]
+# TODO-verify:   not yet confirmed by an independent source
+# cross-checked: agrees with two or more independent open sources (see docs/verification.md)
+# verified:      checked by the author against the primary source (book/paper page)
+Status = Literal["verified", "cross-checked", "TODO-verify"]
 
 
 @dataclass(frozen=True)

@@ -9,18 +9,18 @@ from __future__ import annotations
 
 from ullage.correlations.registry import correlation
 
-# TODO-verify all constants against Handbook of Industrial Mixing (2004), ch. 6.
+# Cross-check record for every value: docs/verification.md.
 NP_TURBULENT = {
-    "rushton": 5.0,  # 6-blade disc turbine, baffled
-    "pitched_blade": 1.3,  # 4-blade 45° pitched-blade turbine, baffled
-    "hydrofoil": 0.3,  # e.g. 3-blade high-efficiency hydrofoil
-    "retreat_curve": 0.6,  # glass-lined retreat-curve impeller with finger baffle
+    "rushton": 5.0,  # cross-checked; open sources give 5.0-5.5 (6-blade disc, baffled)
+    "pitched_blade": 1.3,  # cross-checked; sources 1.27-1.37 (4-blade 45°, baffled)
+    "hydrofoil": 0.3,  # cross-checked; sources 0.27-0.33 (narrow hydrofoil, e.g. A310)
+    "retreat_curve": 0.70,  # TODO-verify: one source; strongly baffle-dependent (Armenante et al.)
 }
 KP_LAMINAR = {  # laminar Np = Kp / Re
-    "rushton": 70.0,
-    "pitched_blade": 50.0,
-    "hydrofoil": 40.0,
-    "retreat_curve": 50.0,
+    "rushton": 70.0,  # TODO-verify: one source (Nagata 1975 via checalc)
+    "pitched_blade": 43.2,  # cross-checked: AIChE CEP 2018 and checalc
+    "hydrofoil": 27.4,  # cross-checked: AIChE CEP 2018 and checalc
+    "retreat_curve": 50.0,  # TODO-verify: one source
 }
 
 
@@ -31,7 +31,10 @@ def reynolds(rho: float, N: float, D: float, mu: float) -> float:
 
 @correlation(
     "power_number",
-    source="Typical baffled-tank values, Handbook of Industrial Mixing (Paul et al., 2004), ch. 6",
+    source=(
+        "Baffled-tank values: Handbook of Industrial Mixing (2004) ch. 6; Bates, Fondy & Corpstein (1963); "
+        "Nagata (1975) for laminar Kp"
+    ),
     valid={"Re": (1.0e4, None)},
     notes="Turbulent Np constant; laminar Np = Kp/Re; transitional region approximated by max of the two.",
 )
