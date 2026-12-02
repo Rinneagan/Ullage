@@ -59,9 +59,11 @@ def _heat_removal(ctx: ScaleContext) -> FailureResult:
     ratio = float(ratio_t[i])
     q_peak = float(Q_t[i])
     q_specific = q_peak / (iso.rho * V_t[i])
-    overheat = ctx.sim.dT_max
+    sim = ctx.sim
+    overheat = sim.dT_max
+    recipe = ctx.study.recipe
 
-    if ratio > crit.heat_ratio_fail:
+    if ratio > crit.heat_ratio_fail or sim.boiled:
         verdict: Verdict = "FAIL"
     elif ratio > crit.heat_ratio_warn:
         verdict = "WARN"
@@ -73,10 +75,24 @@ def _heat_removal(ctx: ScaleContext) -> FailureResult:
         f"{to_celsius(ctx.T_coolant_min):.0f} °C). With the real jacket the batch runs up to "
         f"{overheat:.1f} K above {to_celsius(T_p):.0f} °C."
     )
+    if sim.boiled:
+        explanation += (
+            f" The batch reaches its boiling point ({to_celsius(recipe.MTT):.0f} °C) and boils off up to "
+            f"{sim.Q_evap_peak / 1e3:.3g} kW: the condenser must handle this vapour load, or the "
+            "vessel pressurises."
+        )
+    elif recipe.system == "closed" and sim.T.max() > recipe.MTT:
+        explanation += (
+            f" Closed vessel: the batch passes MTT ({to_celsius(recipe.MTT):.0f} °C, the pressure limit)."
+        )
+    margin = crit.heat_ratio_fail - ratio
+    if sim.boiled:
+        margin = min(margin, -1e-6)  # boiling is a failure even if the ratio looks fine
     return FailureResult(
-        "F1", ctx.V, crit.heat_ratio_fail - ratio, verdict,
+        "F1", ctx.V, margin, verdict,
         {"heat_ratio": ratio, "q_peak_W": q_peak, "q_peak_W_per_kg": q_specific,
-         "cooling_capacity_W": float(capacity[i]), "U": ctx.U, "overheat_K": overheat},
+         "cooling_capacity_W": float(capacity[i]), "U": ctx.U, "overheat_K": overheat,
+         "boiled": float(sim.boiled), "Q_evap_peak_W": sim.Q_evap_peak},
         explanation,
     )
 
@@ -93,8 +109,10 @@ def _stoessel(ctx: ScaleContext) -> FailureResult:
     MTSR, MTT, T_D24 = sim.MTSR, recipe.MTT, ctx.analysis.T_D24
     cls = stoessel_class(MTSR, MTT, T_D24)
     margin = min(MTT, T_D24) - MTSR  # K of headroom before MTT or T_D24 is reached
+    td24_headroom = T_D24 - MTSR
+    thin_margin = cls <= crit.stoessel_max_class and td24_headroom < crit.td24_margin_warn
     if cls <= crit.stoessel_max_class:
-        verdict: Verdict = "OK"
+        verdict: Verdict = "WARN" if thin_margin else "OK"
     elif cls == 3:
         verdict = "WARN"
     else:
@@ -108,10 +126,16 @@ def _stoessel(ctx: ScaleContext) -> FailureResult:
     )
     if cls == 3:
         explanation += " Relies on evaporative cooling at MTT: check reflux capacity."
+    if thin_margin:
+        explanation += (
+            f" MTSR is only {td24_headroom:.1f} K below T_D24 (warn below "
+            f"{crit.td24_margin_warn:g} K): decomposition could start after a cooling failure."
+        )
     warnings = [] if not math.isinf(T_D24) else ["No decomposition data: T_D24 treated as infinite."]
     return FailureResult(
         "F2", ctx.V, margin, verdict,
-        {"class": cls, "MTSR_K": MTSR, "MTT_K": MTT, "T_D24_K": T_D24, "X_ac_max": sim.X_ac_max,
+        {"class": cls, "MTSR_K": MTSR, "MTT_K": MTT, "T_D24_K": T_D24, "td24_headroom_K": td24_headroom,
+         "X_ac_max": sim.X_ac_max,
          "dT_ad_K": sim.dT_ad},
         explanation, warnings,
     )

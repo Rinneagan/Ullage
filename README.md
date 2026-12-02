@@ -42,6 +42,9 @@ See [cases/example_semibatch/study.yaml](cases/example_semibatch/study.yaml). Qu
 written with units (`"25 °C"`, `"2 h"`, `"45 kJ/mol"`, `"1.2 L/mol/s"`). Bare numbers are read
 as °C for temperatures, rpm for agitator speed and SI for everything else.
 
+Set `recipe.system` to `open` (default: the batch boils and refluxes at `MTT`, so it can never
+exceed it) or `closed` (`MTT` is the temperature at the pressure limit, and nothing caps the temperature).
+
 Any key parameter can carry uncertainty, for example
 `Ea: {dist: normal, mean: 60 kJ/mol, sd: 5 kJ/mol}` (used from v0.3).
 

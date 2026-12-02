@@ -8,7 +8,8 @@ description: >
 
 recipe:
   T_process: 40 °C
-  MTT: 80 °C              # solvent boiling point (open system, reflux)
+  MTT: 80 °C              # solvent boiling point
+  system: open            # open: the batch boils/refluxes at MTT and cannot exceed it
   hold_time: 1 h
   properties:
     rho: 900 kg/m3

@@ -137,10 +137,12 @@ class ScaleContext:
     @cached_property
     def sim(self) -> SimResult:
         """Batch with the real (capacity-limited) jacket at this scale."""
+        recipe = self.study.recipe
         return simulate(
-            self.study.recipe, self.analysis.model, V_final=self.V, mode="cooling_limited",
+            recipe, self.analysis.model, V_final=self.V, mode="cooling_limited",
             UA=self.UA, T_jacket_min=self.T_coolant_min, T_jacket_max=self.T_coolant_max,
             gain=self.study.criteria.controller_gain,
+            T_boil=recipe.MTT if recipe.system == "open" else None,
         )
 
     def selectivity(self) -> float | None:

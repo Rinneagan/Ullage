@@ -38,7 +38,11 @@ class ScanResult:
     critical: dict[str, CriticalScale]
 
     def at(self, mode_id: str, V: float) -> FailureResult:
-        return self.results[mode_id][self.volumes.index(V)]
+        """Result at scanned volume V (matched to 1e-6 relative, so 0.1 finds "100 L")."""
+        for i, v in enumerate(self.volumes):
+            if math.isclose(v, V, rel_tol=1e-6):
+                return self.results[mode_id][i]
+        raise KeyError(f"{V} m³ was not scanned; scanned volumes are in .volumes")
 
 
 def _scale_series(study: Study) -> list[float]:

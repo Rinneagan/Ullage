@@ -40,6 +40,41 @@ def test_adiabatic_batch_reaches_adiabatic_rise():
     assert sim.MTSR == pytest.approx(recipe.T_process + dT_ad, rel=1e-4)
 
 
+def _fast_adiabatic():
+    return make_recipe(reactions=[
+        {"stoich": {"A": -1, "B": -1, "P": 1}, "k_ref": "1 L/mol/s", "T_ref": 50,
+         "Ea": "50 kJ/mol", "dH": "-100 kJ/mol"}
+    ])
+
+
+def test_open_vessel_cannot_exceed_boiling_point():
+    # Slow enough that the 18 s output spacing resolves the heat release.
+    recipe = make_recipe(reactions=[
+        {"stoich": {"A": -1, "B": -1, "P": 1}, "k_ref": "1e-2 L/mol/s", "T_ref": 50,
+         "Ea": "50 kJ/mol", "dH": "-100 kJ/mol"}
+    ])  # adiabatic rise would take it 25 K up, to 75 °C
+    model = KineticModel(recipe)
+    T_boil = 60 + 273.15
+    sim = simulate(recipe, model, V_final=1.0, mode="cooling_limited",
+                   UA=lambda V: 1e-12, T_jacket_min=273.15, T_boil=T_boil)
+    assert sim.T.max() == pytest.approx(T_boil, abs=0.05)
+    assert sim.boiled and sim.Q_evap_peak > 0
+    # Heat balance: reaction heat = sensible heating + heat boiled off
+    converted = 1000.0 - sim.n[model.index["A"], -1]
+    sensible = 1000 * 4000 * 1.0 * (sim.T[-1] - recipe.T_process)
+    boiled_off = np.trapezoid(sim.Q_evap, sim.t)
+    # 3 %: Q_evap is integrated from output samples 18 s apart, not from the solver
+    assert sensible + boiled_off == pytest.approx(converted * 100e3, rel=0.03)
+
+
+def test_closed_vessel_is_not_capped():
+    recipe = _fast_adiabatic()
+    sim = simulate(recipe, KineticModel(recipe), V_final=1.0, mode="cooling_limited",
+                   UA=lambda V: 1e-12, T_jacket_min=273.15, T_boil=None)
+    assert sim.T.max() == pytest.approx(recipe.T_process + 25, rel=1e-3)
+    assert not sim.boiled
+
+
 def _semibatch(k_ref: str):
     return make_recipe(
         initial={"A": "1 mol/L"},

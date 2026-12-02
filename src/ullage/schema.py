@@ -171,6 +171,9 @@ class Decomposition(_Model):
 class Recipe(_Model):
     T_process: Temperature
     MTT: Temperature
+    # open: MTT is the boiling point and the batch cannot exceed it (it refluxes).
+    # closed: MTT is the temperature at the pressure limit; nothing caps the temperature.
+    system: Literal["open", "closed"] = "open"
     properties: Properties
     reactions: list[Reaction] = Field(min_length=1)
     initial: dict[str, Concentration]
@@ -247,6 +250,7 @@ class Criteria(_Model):
     heat_ratio_warn: float = 0.8  # project default
     heat_ratio_fail: float = 1.0  # physical limit
     stoessel_max_class: int = Field(default=2, ge=1, le=5)
+    td24_margin_warn: float = Field(default=10.0, ge=0)  # K, MTSR this close to T_D24 -> WARN (project default)
     macromixing_factor: float = 8.0  # t_half >= 8 * blend time (The Chemical Engineer, Rules of Thumb)
     accumulation_warn: float = 0.25  # project default
     accumulation_fail: float = 0.5  # project default

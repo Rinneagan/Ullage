@@ -13,6 +13,10 @@ Two operating models:
   * ``cooling_limited``: an ideal controller that would hold T_process, but whose
     jacket temperature cannot go below the coldest available coolant. When the
     jacket saturates, the batch heats up.
+
+Open vessels: the batch cannot rise above the boiling point ``T_boil``. Once it
+boils, surplus heat goes into evaporation (reflux), reported as ``Q_evap``.
+Closed vessels have no cap: the temperature (and pressure) keeps rising.
 """
 
 from __future__ import annotations
@@ -81,6 +85,7 @@ class SimResult:
     n: np.ndarray  # mol, shape (species, time)
     Q_rx: np.ndarray  # W
     Q_cool: np.ndarray  # W
+    Q_evap: np.ndarray  # W, heat removed by boiling (open vessel at T_boil)
     T_jacket: np.ndarray  # K
     X_ac: np.ndarray  # accumulation of the key reactant (fraction of total)
     MTSR_t: np.ndarray  # K, MTSR if cooling failed at time t
@@ -104,6 +109,14 @@ class SimResult:
         return float(np.max(self.T - self.T_process))
 
     @property
+    def boiled(self) -> bool:
+        return bool(np.any(self.Q_evap > 0))
+
+    @property
+    def Q_evap_peak(self) -> float:
+        return float(np.max(self.Q_evap))
+
+    @property
     def tau_min(self) -> float:
         finite = self.tau_key[np.isfinite(self.tau_key)]
         return float(np.min(finite)) if finite.size else float("inf")
@@ -121,8 +134,12 @@ def simulate(
     T_jacket_min: float | None = None,
     T_jacket_max: float | None = None,
     gain: float = 5.0,
+    T_boil: float | None = None,
 ) -> SimResult:
-    """Simulate one batch in a vessel of final working volume ``V_final`` (m³)."""
+    """Simulate one batch in a vessel of final working volume ``V_final`` (m³).
+
+    ``T_boil``: boiling point of an open vessel; ``None`` for a closed vessel (no cap).
+    """
     if mode == "cooling_limited" and (UA is None or T_jacket_min is None):
         raise ValueError("cooling_limited mode needs UA(V) and T_jacket_min")
     p = recipe.properties
@@ -168,6 +185,8 @@ def simulate(
         else:
             _, Q_cool = jacket(T, V, Q_rx, Q_sens)
             dT = (Q_rx + Q_sens - Q_cool) / (p.rho * V * p.cp)
+            if T_boil is not None and T >= T_boil and dT > 0:
+                dT = 0.0  # boiling: surplus heat goes into evaporation
         return np.concatenate([dn, [dV, dT]])
 
     n_scale = max(float(n0.sum()), float(F_feed.sum()) * t_dose, 1e-30)
@@ -206,6 +225,7 @@ def simulate(
 
     Q_rx = np.empty_like(t)
     Q_cool = np.empty_like(t)
+    Q_evap = np.zeros_like(t)
     T_j = np.empty_like(t)
     tau = np.full_like(t, np.inf)
     consuming = np.maximum(-model.nu[:, k], 0.0)
@@ -218,6 +238,8 @@ def simulate(
             Q_cool[i], T_j[i] = Q_rx[i] + Q_sens, np.nan
         else:
             T_j[i], Q_cool[i] = jacket(T[i], V[i], Q_rx[i], Q_sens)
+            if T_boil is not None and T[i] >= T_boil - 1e-3:
+                Q_evap[i] = max(Q_rx[i] + Q_sens - Q_cool[i], 0.0)
         rate_key = float(np.dot(consuming, r))
         if C[k] > 1e-9 * (n_key_total / V_final) and rate_key > 0:
             tau[i] = C[k] / rate_key
@@ -228,7 +250,7 @@ def simulate(
     dT_ad = n_key_total / nu_key * max(-dH_main, 0.0) / (p.rho * V_final * p.cp)
 
     return SimResult(
-        mode=mode, t=t, T=T, V=V, n=n, Q_rx=Q_rx, Q_cool=Q_cool, T_jacket=T_j, X_ac=X_ac,
+        mode=mode, t=t, T=T, V=V, n=n, Q_rx=Q_rx, Q_cool=Q_cool, Q_evap=Q_evap, T_jacket=T_j, X_ac=X_ac,
         MTSR_t=MTSR_t, tau_key=tau, species=list(model.species), key=key, T_process=T_p,
         dT_ad=dT_ad, rho=p.rho,
     )
