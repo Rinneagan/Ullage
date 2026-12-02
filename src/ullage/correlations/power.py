@@ -11,13 +11,13 @@ from ullage.correlations.registry import correlation
 
 # Cross-check record for every value: docs/verification.md.
 NP_TURBULENT = {
-    "rushton": 5.0,  # cross-checked; open sources give 5.0-5.5 (6-blade disc, baffled)
-    "pitched_blade": 1.3,  # cross-checked; sources 1.27-1.37 (4-blade 45°, baffled)
-    "hydrofoil": 0.3,  # cross-checked; sources 0.27-0.33 (narrow hydrofoil, e.g. A310)
+    "rushton": 5.0,  # verified: C&R Vol 6 Fig. 10.59 curve 1 (chart, ~5); open sources 5.0-5.5
+    "pitched_blade": 1.3,  # verified: Perry's 9th p. 18-15 (Np = 1.3); open sources 1.27-1.37
+    "hydrofoil": 0.3,  # verified: Perry's 9th p. 18-15 (Np = 0.3); open sources 0.27-0.33
     "retreat_curve": 0.70,  # TODO-verify: one source; strongly baffle-dependent (Armenante et al.)
 }
 KP_LAMINAR = {  # laminar Np = Kp / Re
-    "rushton": 70.0,  # TODO-verify: one source (Nagata 1975 via checalc)
+    "rushton": 70.0,  # verified: C&R Vol 6 Fig. 10.59 (Np ~ 70 at Re = 1, chart reading)
     "pitched_blade": 43.2,  # cross-checked: AIChE CEP 2018 and checalc
     "hydrofoil": 27.4,  # cross-checked: AIChE CEP 2018 and checalc
     "retreat_curve": 50.0,  # TODO-verify: one source

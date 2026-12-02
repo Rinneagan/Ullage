@@ -84,19 +84,82 @@ These are our own choices and are labelled that way in `schema.Criteria`. The pa
 
 ## Stage 2: primary-source verification (author, with books)
 
-Fill this in as the books arrive. For each line, record the edition, page and table/equation number and the value seen.
+Books checked so far: Stoessel (2020), Perry's 9th ed. (2019), Coulson & Richardson Vol. 6, 3rd ed. (1999).
+Edition, page and equation numbers for each item are in the tables under "Stage 2 results so far".
 
-| Item | Primary source | Edition / page / table | Value seen | Matches code? | Date |
-|---|---|---|---|---|---|
-| Grenville turbulent 5.20, threshold 6370 | HIM ch. 9 or Perry's 9th §18 | | | | |
-| Grenville transitional 183², lower Re limit | HIM ch. 9 | | | | |
-| H/T effect on blend time | HIM ch. 9 | | | | |
-| Np: Rushton, PBT, hydrofoil | HIM ch. 6 | | | | |
-| Kp laminar constants | HIM ch. 6 / Nagata | | | | |
-| Jacket C values (all impellers) | Perry's 9th Table 18-1; HIM ch. 14 | | | | |
-| Retreat-curve Np and C | Dream (1999); Armenante et al. (2022) | | | | |
-| TMR_ad and T_D24 | Stoessel ch. on TMR_ad | | | | |
-| Stoessel classes 1–5 | Stoessel criticality chapter | | | | |
+| Item | Primary source | Status after books (2026-12-02) |
+|---|---|---|
+| Grenville turbulent 5.20, threshold 6370 | Perry's 9th §18 | **verified** (Perry's Eqs. 18-8, 18-10) |
+| Grenville transitional 183², lower Re limit | Perry's 9th §18 | **verified** (Eq. 18-9; limit Re 530) |
+| H/T effect on blend time | HIM ch. 9 | open: Perry's says only "liquid level equal to tank diameter" |
+| Np: Rushton, PBT, hydrofoil | Perry's p. 18-15; C&R Fig. 10.59 | **verified** |
+| Kp laminar: Rushton | C&R Fig. 10.59 | **verified** (chart reading) |
+| Kp laminar: PBT, hydrofoil | HIM ch. 6 / Nagata | cross-checked only |
+| Jacket C: Rushton, PBT | Perry's Table 18-1 | **verified** (with disagreement and range caveats above) |
+| Jacket C: hydrofoil | none found | TODO-verify (propeller proxy) |
+| Retreat-curve Np and C | Dream (1999); Armenante et al. (2022) | TODO-verify |
+| TMR_ad, T_D24, MTSR, classes 1–5 | Stoessel (2020) | **verified** |
+
+### Stage 2 results so far
+
+Book page numbers are the printed pages.
+
+**Stoessel, *Thermal Safety of Chemical Processes*, 2nd ed., Wiley-VCH, 2020** (checked 2026-12-02)
+
+| Item | Where | Finding | Matches code? | Status |
+|---|---|---|---|---|
+| ΔT_ad definition | Eq. 2.4, p. 40 | ΔT_ad = (−ΔrH)·C_A0 / (ρ·c′p) | Yes (`kinetics.simulate`, `dT_ad`) | **verified** |
+| Zero-order simplification | §2.3.3, p. 50 | Zero order is used for thermal explosions and is conservative (shorter time to explosion) | Yes (`tmr_adiabatic` note) | **verified** |
+| TMR_ad formula | Eq. 2.55, p. 57 | tmr_ad = c′p·R·T0² / (q0·E) | Yes (`safety.tmr_adiabatic`) | **verified** |
+| T_D24 definition | §3.3.1, p. 71 | Temperature at which tmr_ad = 24 h; highest temperature at which thermal stability is unproblematic | Yes (`safety.td24`) | **verified** |
+| Probability scale | Table 3.2, p. 69 | tmr_ad > 24 h → low probability; < 8 h → high | Consistent; T_D8 not yet used | **verified** (future: add T_D8) |
+| MTT definition | §3.3.1, p. 71 | Boiling point (open system) or temperature at the relief set pressure (closed system) | Yes (`Recipe.system`, boiling cap) | **verified** |
+| Criticality classes 1–5 | Fig. 3.7, §3.3.2, pp. 72–73 | Orderings of Tp, MTSR, MTT, T_D24 as implemented. Classes 3–5 need the behaviour at MTT checked. | Yes (`safety.stoessel_class`); book example p. 206 is a test | **verified** |
+| MTSR (general) | Eq. 3.1, p. 65 | MTSR = Tp + X_ac·ΔT_ad,rx | Yes | **verified** |
+| MTSR as maximum over time | Eq. 6.26, p. 161 | MTSR = max of cooling-failure temperature T_cf(t) | Yes (`SimResult.MTSR` takes the max over t) | **verified** |
+| Batch MTSR | Eq. 7.12, p. 174 | MTSR = T0 + ΔT_ad | Yes (`test_adiabatic_batch_reaches_adiabatic_rise`) | **verified** |
+| Semibatch MTSR, mass correction | Eq. 8.22, p. 205; example p. 206 | MTSR = Tr + X_ac,max·ΔT_ad·(m_final / m_at max accumulation); example gives 127 °C | Yes: code uses current mass; identity tested in `test_mtsr_matches_stoessel_semibatch_definition` | **verified** |
+| Semibatch accumulation | Eqs. 8.18–8.19, p. 202 | X_ac = X_fed − X (before stoichiometric point), 1 − X_A after | Equivalent to `X_ac = n_key / n_key,total` | **verified** |
+
+**Coulson & Richardson's Chemical Engineering Vol. 6 (Sinnott), 3rd ed., Butterworth-Heinemann, 1999** (checked 2026-12-02)
+
+| Item | Where | Finding | Matches code? | Status |
+|---|---|---|---|---|
+| Jacket correlation form | Eq. 12.85, p. 776 | Nu = C·Re^a·Pr^b·(μ/μw)^c, with the length in Nu given as the agitator diameter D | Perry's Eq. 18-11 (below) uses the **vessel** diameter T, as the code does. C&R 3rd ed. is the outlier. | resolved: keep T |
+| Disc turbine (Rushton), baffled, wall, Re > 400 | Eq. 12.86c, p. 776 | **C = 0.74**, Re^0.67, Pr^0.33, (μ/μw)^0.14 | Perry's gives 0.54 (below). Genuine disagreement between textbooks. | code keeps 0.54 (Perry's); 0.74 is the upper bound for Monte Carlo |
+| Disc turbine, wall, Re < 400 | Eq. 12.86b, p. 776 | C = 0.54 | | reference |
+| Propeller, 3 blades, wall, Re > 5000 | Eq. 12.86d, p. 776 | C = 0.64 | Perry's gives 0.54 from one point at Re = 2000 | hydrofoil proxy range 0.54–0.64 |
+
+**Perry's Chemical Engineers' Handbook, 9th ed. (Green & Southard, eds.), McGraw-Hill, 2019, Section 18** (checked 2026-12-02)
+
+| Item | Where | Finding | Matches code? | Status |
+|---|---|---|---|---|
+| Turbulent blend time | Eq. 18-8, p. 18-15 | N·θ95 = 5.20·Np^(-1/3)·(T/D)², Grenville (1992), Newtonian, liquid level = tank diameter | Yes | **verified** |
+| Transitional blend time | Eq. 18-9, p. 18-15 | Constant **33,490**, valid **530 < Re < 6400** | Yes (183² = 33,489). Lower validity limit changed 200 → **530**. | **verified** |
+| Regime boundary | Eq. 18-10, p. 18-15 | Re_TT = 6370 / Np^(1/3) | Yes | **verified** |
+| Power numbers | p. 18-15 | Pitched-blade turbine Np = 1.3; hydrofoil Np = 0.3; straight-blade turbine 3.96 | Yes (1.3, 0.3) | **verified** |
+| Jacket correlation | Eq. 18-11, p. 18-16 | h·T/k = a·Re^(2/3)·Pr^(1/3)·(μ/μw)^m; **T = inside vessel diameter**; Re uses impeller D | Yes | **verified** |
+| Disc flat-blade turbine | Table 18-1, p. 18-16 | a = **0.54**, m = 0.14, **40 < Re < 300,000** (Brooks & Su 1959) | Yes (0.54) | **verified**, with C&R disagreement noted |
+| Pitched-blade turbine | Table 18-1, p. 18-16 | a = 0.53, m = 0.24, **fitted only for 80 < Re < 200** (Uhl 1955) | Value matches, but plant Re is ~10⁵–10⁶: **heavy extrapolation**. Code now warns. | **verified value, outside fitted range** |
+| Propeller | Table 18-1, p. 18-16 | a = 0.54, m = 0.14, **one data point at Re = 2000** (Brown et al. 1947) | Used as hydrofoil proxy; code warns | TODO-verify (proxy) |
+| Laminar/turbulent impeller regimes | p. 18-6 | Turbulent N_Re > 10,000; laminar N_Re ≤ 10 | Consistent with `power_number` range | **verified** |
+| Jacket-side coefficient | Eq. 18-15, p. 18-16 (Dream 1999) | Correlation for spiral-baffle / half-pipe jackets, Re > 10,000 | Not used yet (h_jacket is a user input) | future |
+
+### Consequence: the heat-transfer constant is a first-order uncertainty
+
+Example study, heat-removal (F1) critical scale vs. the pitched-blade jacket constant C (all else equal):
+
+| C | 0.35 | 0.53 (Perry's) | 0.74 (C&R Rushton value) | 1.0 |
+|---|---|---|---|---|
+| F1 critical scale | 1.47 m³ | 2.43 m³ | 3.38 m³ | 4.3 m³ |
+| U at 16 m³ (W/m²K) | 258 | 311 | 350 | 381 |
+
+**Across the plausible range the critical scale changes ~3x.** For the paper:
+1. The Monte Carlo (v0.3) must give C a wide distribution (e.g. 0.35–1.0 for pitched blade), not a single value.
+2. Report F1 critical scales as ranges, and identify C as a dominant input (expected from the Sobol analysis).
+3. Recommend that users enter a **measured lab UA** (`lab.UA`) and vendor heat-transfer data where available. This is the single most effective way to reduce the uncertainty.
+| Disc turbine power number | Fig. 10.59, p. 473 (Uhl & Gray 1967), curve 1 | Turbulent Np ≈ 5; laminar Np ≈ 70 at Re = 1 (read from chart) | Yes (Np 5.0, Kp 70) | **verified** (chart reading, ±10 %) |
+| Power-requirement guide | Table 10.14, p. 471 | Typical kW/m³ by duty (e.g. heat transfer 0.03–1.0 kW/m³) | Useful sanity check for P/V | reference |
 
 ---
 

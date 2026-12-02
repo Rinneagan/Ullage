@@ -40,6 +40,28 @@ def test_no_warning_inside_range():
     assert w == []
 
 
+def test_heat_transfer_warns_outside_fitted_range():
+    from ullage.correlations.heat_transfer import inside_film_coefficient
+
+    # Perry's Table 18-1: pitched-blade constant fitted only for 80 < Re < 200
+    with collect_warnings() as w:
+        inside_film_coefficient(Re=1e5, Pr=7, k=0.6, T=1.0, impeller="pitched_blade")
+    assert any("pitched blade" in m and "80 < Re < 200" in m for m in w)
+    with collect_warnings() as w:
+        inside_film_coefficient(Re=1e5, Pr=7, k=0.6, T=1.0, impeller="rushton")  # 40 < Re < 300,000
+    assert w == []
+    with collect_warnings() as w:  # a user-supplied constant is the user's responsibility
+        inside_film_coefficient(Re=1e5, Pr=7, k=0.6, T=1.0, impeller="pitched_blade", C_override=0.6)
+    assert w == []
+
+
+def test_perry_blend_time_constants():
+    from ullage.correlations.blending import TRANSITIONAL_CONSTANT, TURBULENT_LIMIT
+
+    assert TURBULENT_LIMIT == 6370.0  # Perry's 9th Eq. 18-10
+    assert TRANSITIONAL_CONSTANT == pytest.approx(33490, abs=5)  # Perry's 9th Eq. 18-9
+
+
 def test_overall_U_series_resistances():
     U = overall_U(h_inside=1000, h_jacket=1000, wall_thickness=0.01, wall_k=10, fouling=0.0)
     assert U == pytest.approx(1 / 0.003)

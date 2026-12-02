@@ -1,7 +1,9 @@
 """Blend time (macromixing) in baffled stirred tanks, Grenville's correlations.
 
 Turbulent:     N·θ95 = 5.20 · Np^(-1/3) · (T/D)^2            for Re·Np^(1/3) >= 6370
-Transitional:  N·θ95 = 183² · Np^(-2/3) · Re^(-1) · (T/D)^2    below that, down to Re = 200
+Transitional:  N·θ95 = 183² · Np^(-2/3) · Re^(-1) · (T/D)^2    below that, down to Re = 530
+
+Verified against Perry's 9th ed. (2019) Eqs. 18-8 to 18-10, p. 18-15 (Grenville 1992).
 
 183² = 33489. The transitional form is often written with 183 squared over
 (Np^(1/3)·Re)²; it is the same equation. The two forms meet at Re·Np^(1/3) = 6370
@@ -26,7 +28,8 @@ _SOURCE = (
     "blend_time_turbulent",
     source=_SOURCE,
     valid={"Re_Np13": (TURBULENT_LIMIT, None), "H_over_T": (0.9, 1.1)},
-    status="cross-checked",
+    status="verified",
+    notes="Perry's 9th ed. Eq. 18-8, p. 18-15: Newtonian liquids, liquid level = tank diameter.",
 )
 def blend_time_turbulent(N: float, Np: float, D: float, T: float, Re_Np13: float, H_over_T: float) -> float:
     return 5.20 / (N * Np ** (1 / 3)) * (T / D) ** 2
@@ -35,9 +38,9 @@ def blend_time_turbulent(N: float, Np: float, D: float, T: float, Re_Np13: float
 @correlation(
     "blend_time_transitional",
     source=_SOURCE,
-    valid={"Re": (200.0, None), "Re_Np13": (None, TURBULENT_LIMIT), "H_over_T": (0.9, 1.1)},
-    status="cross-checked",
-    notes="Lower limit Re = 200 from one open source (checalc); confirm in Handbook ch. 9.",
+    valid={"Re": (530.0, None), "Re_Np13": (None, TURBULENT_LIMIT), "H_over_T": (0.9, 1.1)},
+    status="verified",
+    notes="Perry's 9th ed. Eqs. 18-9 and 18-10, p. 18-15: 33,490 (= 183^2), transition regime 530 < Re < 6400.",
 )
 def blend_time_transitional(
     N: float, Np: float, Re: float, D: float, T: float, Re_Np13: float, H_over_T: float

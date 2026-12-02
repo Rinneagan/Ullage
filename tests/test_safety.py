@@ -23,6 +23,11 @@ def test_stoessel_classes(MTSR, MTT, TD24, expected):
     assert stoessel_class(MTSR, MTT, TD24) == expected
 
 
+def test_stoessel_book_example_is_class_5():
+    # Stoessel (2020), book p. 206: Tp 80 < TD24 113 < MTSR 127 < MTT 140 °C -> class 5
+    assert stoessel_class(MTSR=127 + C, MTT=140 + C, T_D24=113 + C) == 5
+
+
 def test_td24_given_directly():
     assert td24(Decomposition(T_D24=130), cp=2000) == pytest.approx(130 + C)
 

@@ -40,6 +40,11 @@ def _record(message: str) -> None:
         sink.append(message)
 
 
+def record_warning(message: str) -> None:
+    """Record a validity warning from inside a correlation (e.g. a range that depends on an option)."""
+    _record(message)
+
+
 @contextmanager
 def collect_warnings() -> Iterator[list[str]]:
     """Collect validity warnings raised by correlations inside the block."""

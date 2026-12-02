@@ -98,6 +98,22 @@ def test_slow_semibatch_accumulates_whole_feed():
     assert sim.V[-1] == pytest.approx(1.0)
 
 
+def test_mtsr_matches_stoessel_semibatch_definition():
+    # Stoessel (2020) Eq. 8.22: MTSR = Tr + X_ac * dT_ad(final mass) * m_final / m_now,
+    # and Eq. 6.26: MTSR is the maximum over the batch of the cooling-failure temperature.
+    recipe = _semibatch("1e-2 L/mol/s")
+    sim = simulate(recipe, KineticModel(recipe), V_final=1.0)
+    stoessel = sim.T + sim.X_ac * sim.dT_ad * (sim.V[-1] / sim.V)
+    assert np.allclose(sim.MTSR_t, stoessel, rtol=1e-12)
+    assert sim.MTSR == pytest.approx(stoessel.max())
+
+
+def test_stoessel_worked_example_arithmetic():
+    # Stoessel (2020), book p. 206: 80 °C + 0.25 x 176 K x 3000/2800 kg = 127 °C
+    Tr, X_ac, dT_ad, m_final, m_now = 80.0, 0.25, 176.0, 3000.0, 2800.0
+    assert Tr + X_ac * dT_ad * m_final / m_now == pytest.approx(127.1, abs=0.05)
+
+
 def test_amounts_scale_linearly_with_volume():
     recipe = _semibatch("1e-2 L/mol/s")
     model = KineticModel(recipe)
