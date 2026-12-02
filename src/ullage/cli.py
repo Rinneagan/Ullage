@@ -39,7 +39,10 @@ def run(
 
 
 @app.command()
-def web(port: int = typer.Option(8501, help="Port for the local web server.")) -> None:
+def web(
+    port: int = typer.Option(8501, help="Port for the local web server."),
+    headless: bool = typer.Option(False, "--headless", help="Don't open a browser window."),
+) -> None:
     """Open the Ullage web interface in your browser."""
     import subprocess
 
@@ -49,8 +52,12 @@ def web(port: int = typer.Option(8501, help="Port for the local web server.")) -
     except ImportError as exc:
         typer.echo('The web interface needs extra packages: pip install -e ".[web]"', err=True)
         raise typer.Exit(code=1) from exc
-    app_file = Path(__file__).resolve().parent / "web" / "app.py"
-    raise typer.Exit(subprocess.call([sys.executable, "-m", "streamlit", "run", str(app_file), "--server.port", str(port)]))
+    web_dir = Path(__file__).resolve().parent / "web"
+    cmd = [sys.executable, "-m", "streamlit", "run", str(web_dir / "app.py"), "--server.port", str(port)]
+    if headless:
+        cmd += ["--server.headless", "true"]
+    # Run from the web folder so its .streamlit/config.toml (theme, fonts) applies.
+    raise typer.Exit(subprocess.call(cmd, cwd=web_dir))
 
 
 @app.command()

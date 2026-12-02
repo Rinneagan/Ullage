@@ -49,6 +49,8 @@ def test_animation_frames_are_consistent(scan):
 def test_vessel_html_embeds_data(scan):
     html = vessel_html(animation_frames(scan.contexts[1.0]))
     assert "<svg" in html and "__DATA__" not in html and "requestAnimationFrame" in html
+    assert 'data-theme="auto"' in html
+    assert 'data-theme="light"' in vessel_html(animation_frames(scan.contexts[1.0]), theme="light")
 
 
 def test_every_chart_builds(scan):
@@ -58,22 +60,56 @@ def test_every_chart_builds(scan):
     assert all(f is not None and len(f.data) > 0 for f in figs)
 
 
-def test_app_runs_without_errors():
+def _page_script(key: str):
+    def script():
+        from ullage.web.ui import render_single_page
+
+        render_single_page(KEY)  # noqa: F821 (KEY is injected below)
+
+    import inspect
+    import textwrap
+
+    src = textwrap.dedent(inspect.getsource(script)).replace("KEY", repr(key))
+    return src + "\nscript()\n"
+
+
+def _run_page(key: str):
     from streamlit.testing.v1 import AppTest
 
-    at = AppTest.from_file(str(APP), default_timeout=120).run()
+    at = AppTest.from_string(_page_script(key), default_timeout=180)
+    at.session_state["welcomed"] = True
+    return at.run()
+
+
+def test_app_entry_runs_and_shows_guide():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(APP), default_timeout=180)
+    at.session_state["welcomed"] = True
+    at.run()
     assert not at.exception, at.exception
-    assert len(at.tabs) == 5
-    assert "Illustrative" in at.title[0].value
+    assert any("Start here" in h.value for h in at.header)
 
 
-def test_app_quick_edit_changes_result():
-    from streamlit.testing.v1 import AppTest
+@pytest.mark.parametrize("key", ["guide", "overview", "simulator", "scaleup", "thermal", "data"])
+def test_every_page_renders(key):
+    at = _run_page(key)
+    assert not at.exception, at.exception
 
-    at = AppTest.from_file(str(APP), default_timeout=120).run()
+
+def test_quick_edit_changes_result():
+    at = _run_page("overview")
     box = next(t for t in at.text_input if t.label == "Dosing time")
     box.set_value("6 h")
-    at.button[0].click().run()  # "Run screen"
+    next(b for b in at.button if b.label == "Run screen").click().run()
     assert not at.exception, at.exception
-    metrics = {m.label: m.value for m in at.metric}
-    assert metrics["F1 · Heat removal"] == "No failure"  # 6 h dosing removes the heat problem
+    first = [m.value for m in at.metric if m.label == "First fails at"]
+    assert first[0] == "No failure"  # F1: 6 h dosing removes the heat problem
+
+
+def test_theme_config_sets_professional_font():
+    import tomllib
+
+    cfg = tomllib.loads((APP.parent / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
+    assert cfg["theme"]["font"].startswith("IBM Plex Sans")
+    assert cfg["client"]["toolbarMode"] == "minimal"

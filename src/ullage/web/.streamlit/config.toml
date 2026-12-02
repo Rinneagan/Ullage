@@ -1,0 +1,33 @@
+# Ullage web theme. `ullage web` runs Streamlit from this folder so this file applies.
+# Shared settings in [theme]; colours in [theme.light] and [theme.dark] so the app
+# follows the viewer's light/dark system setting.
+
+[theme]
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+headingFont = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+baseFontSize = 15
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+headingFontSizes = ["1.9rem", "1.35rem", "1.1rem"]
+metricValueFontSize = "1.55rem"
+metricValueFontWeight = 600
+baseRadius = "0.5rem"
+buttonRadius = "0.5rem"
+
+[theme.light]
+primaryColor = "#2f6fd1"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f5f8"
+textColor = "#1f2933"
+
+[theme.dark]
+primaryColor = "#5b93e6"
+backgroundColor = "#11161c"
+secondaryBackgroundColor = "#1b222b"
+textColor = "#e6ebf0"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

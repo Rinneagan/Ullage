@@ -18,11 +18,13 @@ INK = "#4c5a6a"
 LINE = "#3b7dd8"
 LINE2 = "#d9763b"
 LINE3 = "#7a5bd1"
+FONT = "IBM Plex Sans, Segoe UI, system-ui, sans-serif"
 
 
 def _layout(fig: go.Figure, title: str, height: int = 340) -> go.Figure:
     fig.update_layout(
-        title=dict(text=title, x=0, font=dict(size=15)),
+        font=dict(family=FONT, size=12),
+        title=dict(text=title, x=0, font=dict(size=15, family=FONT)),
         height=height,
         margin=dict(l=10, r=10, t=48, b=10),
         legend=dict(orientation="h", yanchor="top", y=-0.22, xanchor="left", x=0),

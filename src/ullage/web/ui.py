@@ -1,0 +1,474 @@
+"""Layout, sidebar and pages of the Ullage web interface."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from typing import Callable
+
+import pandas as pd
+import streamlit as st
+import streamlit.components.v1 as components
+import yaml
+from pydantic import ValidationError
+
+from ullage import __version__, safety  # noqa: F401  (safety registers tmr_adiabatic)
+from ullage.correlations import registry
+from ullage.engine import ScanResult
+from ullage.units import format_volume, to_celsius
+from ullage.web import charts, guide
+from ullage.web.model import (
+    animation_frames,
+    critical_text,
+    get_path,
+    has_path,
+    scale_rows,
+    scan_from_text,
+    set_path,
+    to_inline_yaml,
+    worst_verdict,
+)
+from ullage.web.vessel import vessel_html
+
+ROOT = Path(__file__).resolve().parents[3]
+EXAMPLES = {p.parent.name: p for p in sorted((ROOT / "cases").glob("*/study.yaml"))}
+BADGE = {"OK": ("green", ":material/check_circle:"), "WARN": ("orange", ":material/warning:"),
+         "FAIL": ("red", ":material/cancel:")}
+RULES = ["constant_P_per_V", "constant_tip_speed", "constant_N", "constant_blend_time"]
+IMPELLERS = ["pitched_blade", "rushton", "hydrofoil", "retreat_curve"]
+
+# Sidebar groups: (group, icon, [(label, path in study file, help)])
+GROUPS = [
+    ("Process conditions", ":material/thermostat:", [
+        ("Process temperature", ("recipe", "T_process"), "Temperature the batch is held at, e.g. 40 °C"),
+        ("MTT", ("recipe", "MTT"), "Boiling point (open vessel) or temperature at the pressure limit (closed)"),
+        ("Dosing time", ("recipe", "feed", "dosing_time"), "How long the feed is added over, e.g. 2 h or 30 min"),
+    ]),
+    ("Chemistry", ":material/science:", [
+        ("Rate constant k_ref (main reaction)", ("recipe", "reactions", 0, "k_ref"), "e.g. 5e-3 L/mol/s"),
+        ("Reaction enthalpy ΔH (main reaction)", ("recipe", "reactions", 0, "dH"), "Negative = exothermic, e.g. -150 kJ/mol"),
+        ("T_D24 (decomposition)", ("recipe", "decomposition", "T_D24"), "From DSC/ARC data, e.g. 135 °C"),
+    ]),
+    ("Equipment and scale-up", ":material/factory:", [
+        ("Lab agitator speed", ("lab", "N"), "e.g. 600 rpm"),
+        ("Plant vessel sizes", ("plant", "scales"), "A list, e.g. [100 L, 1 m3, 6.3 m3]"),
+        ("Coldest plant coolant", ("plant", "vessel", "jacket", "T_coolant_min"), "e.g. 5 °C (water) or -10 °C (brine)"),
+        ("Max plant tip speed", ("plant", "max_tip_speed"), "e.g. 5 m/s"),
+    ]),
+]
+
+CSS = """
+<style>
+.block-container { padding-top: 1.2rem; max-width: 1400px; }
+.ul-brand { display:flex; align-items:baseline; gap:.6rem; margin-bottom:.2rem; }
+.ul-brand b { font-size:1.15rem; letter-spacing:.02em; }
+.ul-step-num { display:inline-flex; width:1.7rem; height:1.7rem; border-radius:50%; align-items:center;
+  justify-content:center; background:#2f6fd1; color:white; font-weight:600; margin-right:.4rem; }
+.ul-muted { opacity:.72; font-size:.9rem; }
+div[data-testid="stMetricLabel"] p { font-size:.85rem; opacity:.8; }
+</style>
+"""
+
+
+# --------------------------------------------------------------------------- #
+# Shared pieces
+# --------------------------------------------------------------------------- #
+
+
+@st.cache_resource(max_entries=12, show_spinner=False)
+def run_cached(text: str) -> ScanResult:
+    return scan_from_text(text)
+
+
+def verdict_badge(verdict: str, suffix: str = "") -> None:
+    color, icon = BADGE[verdict]
+    st.badge(f"{verdict}{suffix}", color=color, icon=icon)
+
+
+def page_header(title: str, subtitle: str, help_key: str | None = None) -> None:
+    left, right = st.columns([5, 1.2], vertical_alignment="bottom")
+    with left:
+        st.header(title, anchor=False)
+        st.caption(subtitle)
+    if help_key:
+        with right.popover("Page guide", icon=":material/help:", use_container_width=True,
+                           help="How to read this page"):
+            st.markdown("**How to read this page**")
+            st.markdown(guide.PAGE_HELP[help_key])
+
+
+def study_strip(scan: ScanResult) -> None:
+    s = scan.study
+    r = s.recipe
+    with st.container(horizontal=True, gap="small"):
+        st.badge(s.name, color="blue", icon=":material/description:")
+        st.badge(f"{r.mode} at {to_celsius(r.T_process):.0f} °C", color="gray")
+        st.badge(f"lab {format_volume(s.lab.V_working)} → plant {', '.join(format_volume(v) for v in sorted(s.plant.scales))}",
+                 color="gray")
+        st.badge(s.plant.scaleup_rule.replace("_", " ").replace("P per V", "P/V"), color="gray")
+        st.badge("not yet validated", color="orange", icon=":material/info:")
+
+
+def require_scan() -> ScanResult | None:
+    scan = st.session_state.get("scan")
+    if scan is None:
+        st.info("No results yet. Choose a study in the sidebar (or open **Start here** for a walkthrough).",
+                icon=":material/arrow_back:")
+    return scan
+
+
+# --------------------------------------------------------------------------- #
+# Sidebar
+# --------------------------------------------------------------------------- #
+
+
+def sidebar() -> str | None:
+    sb = st.sidebar
+    sb.markdown("<div class='ul-brand'><b>⚗️ Ullage</b><span class='ul-muted'>scale-up screening</span></div>",
+                unsafe_allow_html=True)
+
+    sb.subheader("1 · Study", anchor=False)
+    source = sb.segmented_control("Source", ["Example", "Upload"], default="Example", label_visibility="collapsed")
+    if source == "Upload":
+        up = sb.file_uploader("Study file (YAML)", type=["yaml", "yml"])
+        if up is None:
+            sb.caption("Upload a study file. The example (Data & sources page) is a good template.")
+            return None
+        base_text = up.getvalue().decode("utf-8")
+    else:
+        name = sb.selectbox("Example", list(EXAMPLES), format_func=lambda n: n.replace("_", " ").capitalize())
+        base_text = EXAMPLES[name].read_text(encoding="utf-8")
+    try:
+        data = yaml.safe_load(base_text)
+    except yaml.YAMLError as exc:
+        sb.error(f"Could not read the study file: {exc}")
+        return None
+
+    sb.subheader("2 · Inputs", anchor=False)
+    edited = copy.deepcopy(data)
+    with sb.form("inputs", border=False):
+        st.caption("Units are fine: `2 h`, `-10 °C`, `5e-3 L/mol/s`.")
+        for group, icon, fields in GROUPS:
+            with st.expander(group, icon=icon, expanded=group == "Process conditions"):
+                if group == "Process conditions" and has_path(data, ("recipe",)):
+                    system = data["recipe"].get("system", "open")
+                    edited["recipe"]["system"] = st.radio(
+                        "Vessel type", ["open", "closed"], index=["open", "closed"].index(system), horizontal=True,
+                        help="open: boils and refluxes at MTT. closed: no cap, pressure rises.")
+                for label, path, hint in fields:
+                    if not has_path(data, path):
+                        continue
+                    current = to_inline_yaml(get_path(data, path))
+                    new = st.text_input(label, value=current, help=hint, key=f"q_{'.'.join(map(str, path))}")
+                    if new != current:
+                        try:
+                            set_path(edited, path, yaml.safe_load(new) if new.strip().startswith(("{", "[")) else new)
+                        except yaml.YAMLError:
+                            st.error(f"Could not read {label!r}")
+                if group == "Equipment and scale-up":
+                    rule = data.get("plant", {}).get("scaleup_rule", "constant_P_per_V")
+                    edited.setdefault("plant", {})["scaleup_rule"] = st.selectbox(
+                        "Scale-up rule", RULES, index=RULES.index(rule),
+                        format_func=lambda r: r.replace("_", " ").replace("P per V", "P/V"),
+                        help="How agitator speed is chosen in bigger vessels")
+                    if has_path(data, ("plant", "vessel", "impeller")):
+                        imp = data["plant"]["vessel"]["impeller"]
+                        edited["plant"]["vessel"]["impeller"]["type"] = st.selectbox(
+                            "Plant impeller", IMPELLERS, index=IMPELLERS.index(imp.get("type", "pitched_blade")),
+                            format_func=lambda s: s.replace("_", " "))
+                        c_h = st.text_input(
+                            "Jacket heat-transfer constant C", value="" if imp.get("C_h") is None else str(imp["C_h"]),
+                            placeholder="blank = library value",
+                            help="The most uncertain input: published values span about 0.35 to 1.0.")
+                        if c_h.strip():
+                            try:
+                                edited["plant"]["vessel"]["impeller"]["C_h"] = float(c_h)
+                            except ValueError:
+                                st.error("C must be a number")
+                        else:
+                            edited["plant"]["vessel"]["impeller"].pop("C_h", None)
+        st.form_submit_button("Run screen", type="primary", icon=":material/play_arrow:", use_container_width=True)
+
+    text = yaml.safe_dump(edited, sort_keys=False, allow_unicode=True)
+    sb.subheader("3 · Save", anchor=False)
+    sb.download_button("Download this study", text, file_name="study.yaml", mime="text/yaml",
+                       icon=":material/download:", use_container_width=True)
+    sb.caption(f"Ullage v{__version__} · screening tool, not yet validated")
+    return text
+
+
+# --------------------------------------------------------------------------- #
+# Pages
+# --------------------------------------------------------------------------- #
+
+
+def page_start() -> None:
+    page_header("Start here", "A two-minute guide to your first scale-up screen")
+    with st.container(border=True):
+        st.markdown(guide.WHAT_IT_DOES)
+
+    st.subheader("Your first run in four steps", anchor=False)
+    cols = st.columns(4)
+    for i, (col, (title, text, target)) in enumerate(zip(cols, guide.STEPS), start=1):
+        with col.container(border=True, height="stretch"):
+            st.markdown(f"<span class='ul-step-num'>{i}</span> **{title}**", unsafe_allow_html=True)
+            st.markdown(text)
+            if target != "guide" and target in PAGES:
+                st.page_link(PAGES[target], label=f"Open {PAGES[target].title}", icon=":material/arrow_forward:")
+
+    left, right = st.columns([3, 2], gap="large")
+    with left:
+        st.subheader("Where to find what", anchor=False)
+        for page, question, what in guide.WHERE_TO_FIND:
+            key = {"Overview": "overview", "Reactor simulator": "simulator", "Scale-up charts": "scaleup",
+                   "Thermal safety": "thermal", "Data & sources": "data"}[page]
+            with st.container(border=True):
+                c1, c2 = st.columns([3, 2], vertical_alignment="center")
+                c1.markdown(f"**{question}**  \n<span class='ul-muted'>{what}</span>", unsafe_allow_html=True)
+                with c2:
+                    st.page_link(PAGES[key], label=page, icon=PAGES[key].icon)
+    with right:
+        st.subheader("Reading the colours", anchor=False)
+        with st.container(border=True):
+            for verdict, _, meaning in guide.VERDICTS:
+                verdict_badge(verdict)
+                st.caption(meaning)
+            st.markdown("**Critical scale**: the smallest vessel where a check first fails.")
+        st.subheader("Good to know", anchor=False)
+        with st.container(border=True):
+            for item in guide.GOOD_TO_KNOW:
+                st.markdown(f"- {item}")
+
+    st.subheader("Glossary", anchor=False)
+    g1, g2 = st.columns(2)
+    for i, (term, meaning) in enumerate(guide.GLOSSARY):
+        with (g1 if i % 2 == 0 else g2).expander(term):
+            st.markdown(meaning)
+
+
+def page_overview() -> None:
+    page_header("Overview", "Which problems appear when this process is scaled up, and from what vessel size",
+                "overview")
+    scan = require_scan()
+    if scan is None:
+        return
+    study_strip(scan)
+    V_max = max(scan.study.plant.scales)
+
+    cols = st.columns(len(scan.modes))
+    for col, mode in zip(cols, scan.modes):
+        c = scan.critical[mode.id]
+        value = {"lab": "Lab scale", "none": "No failure"}.get(c.status) or format_volume(c.V)
+        with col.container(border=True):
+            st.markdown(f"**{mode.id} · {mode.title}**")
+            st.metric("First fails at", value, help=f"Critical scale: {critical_text(scan, mode.id)}")
+            verdict_badge(scan.at(mode.id, V_max).verdict, f" at {format_volume(V_max)}")
+
+    with st.container(border=True):
+        st.plotly_chart(charts.verdict_map(scan), use_container_width=True, theme="streamlit")
+
+    st.subheader("Why: the verdicts explained", anchor=False)
+    V_pick = st.segmented_control("Vessel", sorted(scan.study.plant.scales), default=V_max,
+                                  format_func=format_volume, key="why_vessel") or V_max
+    grid = st.columns(2)
+    for i, mode in enumerate(scan.modes):
+        r = scan.at(mode.id, V_pick)
+        with grid[i % 2].container(border=True):
+            st.markdown(f"**{mode.id} · {mode.title}**")
+            verdict_badge(r.verdict)
+            st.markdown(r.explanation)
+    warnings = list(dict.fromkeys(w for s in scan.results.values() for r in s for w in r.warnings))
+    if warnings:
+        with st.expander(f"{len(warnings)} model warning(s): some correlations are used outside their fitted range",
+                         icon=":material/warning:"):
+            for w in warnings:
+                st.markdown(f"- {w}")
+
+
+def page_simulator() -> None:
+    page_header("Reactor simulator", "The batch replayed inside the real vessel at each scale", "simulator")
+    scan = require_scan()
+    if scan is None:
+        return
+    study = scan.study
+    options = [study.lab.V_working, *sorted(study.plant.scales)]
+    V = st.segmented_control(
+        "Vessel", options, default=options[-1], key="sim_vessel",
+        format_func=lambda v: f"{format_volume(v)} (lab)" if v == study.lab.V_working else format_volume(v),
+    ) or options[-1]
+    V = next(v for v in scan.volumes if abs(v - V) <= 1e-6 * V)
+    ctx = scan.contexts[V]
+    sim, a = ctx.sim, ctx.agitation
+
+    left, right = st.columns([3, 2], gap="medium")
+    with left.container(border=True):
+        theme = getattr(getattr(st.context, "theme", None), "type", None)
+        components.html(vessel_html(animation_frames(ctx), theme=theme), height=600, scrolling=False)
+    with right:
+        with st.container(border=True):
+            st.markdown("**Verdicts at this size**")
+            with st.container(horizontal=True, gap="small"):
+                for mode in scan.modes:
+                    color, icon = BADGE[scan.at(mode.id, V).verdict]
+                    st.badge(f"{mode.id} {mode.title}", color=color, icon=icon)
+            if sim.boiled:
+                st.error(f"The batch boils: up to {sim.Q_evap_peak / 1e3:.3g} kW of vapour load on the condenser.",
+                         icon=":material/local_fire_department:")
+        with st.container(border=True):
+            st.markdown("**Temperature and safety**")
+            m1, m2 = st.columns(2)
+            m1.metric("Peak temperature", f"{to_celsius(sim.T.max()):.1f} °C",
+                      delta=f"+{sim.dT_max:.1f} K over setpoint" if sim.dT_max > 0.05 else "held at setpoint",
+                      delta_color="inverse")
+            m2.metric("MTSR", f"{to_celsius(sim.MTSR):.0f} °C")
+            m1.metric("Peak accumulation", f"{sim.X_ac_max:.0%}")
+            sel = ctx.selectivity()
+            m2.metric("Selectivity", "-" if sel is None else f"{sel:.3f}")
+        with st.container(border=True):
+            st.markdown("**Equipment**")
+            m1, m2 = st.columns(2)
+            m1.metric("Diameter", f"{ctx.geom.T:.2f} m")
+            m2.metric("Agitator", f"{a.N * 60:.0f} rpm", help=f"tip speed {a.tip_speed:.2f} m/s")
+            m1.metric("Blend time", f"{a.blend_time:.1f} s")
+            m2.metric("Overall U", f"{ctx.U:.0f} W/m²K")
+    with st.container(border=True):
+        st.plotly_chart(charts.batch_chart(ctx), use_container_width=True, theme="streamlit")
+
+
+def page_scaleup() -> None:
+    page_header("Scale-up charts", "Each check plotted against vessel size, with the critical scale marked", "scaleup")
+    scan = require_scan()
+    if scan is None:
+        return
+    c1, c2 = st.columns(2)
+    with c1.container(border=True):
+        st.plotly_chart(charts.heat_chart(scan), use_container_width=True, theme="streamlit")
+    with c2.container(border=True):
+        st.plotly_chart(charts.mixing_chart(scan), use_container_width=True, theme="streamlit")
+    acc = charts.accumulation_chart(scan)
+    if acc is not None:
+        with c1.container(border=True):
+            st.plotly_chart(acc, use_container_width=True, theme="streamlit")
+    with c2.container(border=True):
+        st.plotly_chart(charts.safety_chart(scan), use_container_width=True, theme="streamlit")
+    with st.container(border=True):
+        st.plotly_chart(charts.process_chart(scan), use_container_width=True, theme="streamlit")
+
+
+def page_thermal() -> None:
+    page_header("Thermal safety", "If cooling fails at the worst moment, how hot does the batch get?", "thermal")
+    scan = require_scan()
+    if scan is None:
+        return
+    with st.container(border=True):
+        st.plotly_chart(charts.safety_chart(scan), use_container_width=True, theme="streamlit")
+    left, right = st.columns([3, 2], gap="large")
+    with left.container(border=True):
+        st.markdown("**Class at each vessel**")
+        rows = []
+        for V in [scan.study.lab.V_working, *sorted(scan.study.plant.scales)]:
+            r = scan.at("F2", V)
+            rows.append({"Vessel": format_volume(V), "Class": int(r.quantities["class"]),
+                         "MTSR (°C)": round(to_celsius(r.quantities["MTSR_K"]), 1),
+                         "Headroom to T_D24 (K)": round(r.quantities["td24_headroom_K"], 1),
+                         "Verdict": r.verdict})
+        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    with right.container(border=True):
+        st.markdown("**What the classes mean**")
+        st.markdown("- **1–2:** low risk; avoid holding the batch hot for long\n"
+                    "- **3:** relies on boiling or venting as a barrier; check reflux/vent capacity\n"
+                    "- **4–5:** a decomposition can be triggered; needs reliable technical measures")
+        st.caption("Source: Stoessel, Thermal Safety of Chemical Processes, 2nd ed. (2020), §3.3.")
+
+
+def page_data() -> None:
+    page_header("Data & sources", "The numbers behind every result, and where the formulas come from", "data")
+    scan = require_scan()
+    if scan is None:
+        return
+    with st.container(border=True):
+        st.markdown("**Every scanned vessel size**")
+        df = pd.DataFrame(scale_rows(scan))
+        st.dataframe(df.drop(columns=["V_m3"]), hide_index=True, use_container_width=True)
+        st.download_button("Download table (CSV)", df.to_csv(index=False), file_name="ullage_scan.csv",
+                           mime="text/csv", icon=":material/download:")
+    with st.container(border=True):
+        st.markdown("**Correlations and how far they are verified**")
+        reg = pd.DataFrame([{"Correlation": c.name, "Status": c.status, "Source": c.source,
+                             "Valid range": "; ".join(f"{k} {v}" for k, v in c.valid.items()) or "per impeller / -"}
+                            for c in registry()])
+        st.dataframe(reg, hide_index=True, use_container_width=True)
+        st.caption("verified = checked against the primary source · cross-checked = two open sources agree · "
+                   "TODO-verify = not yet confirmed. Full record: docs/verification.md.")
+    with st.container(border=True):
+        st.markdown("**Study file used for this run**")
+        st.code(st.session_state.get("study_text", ""), language="yaml")
+
+
+PAGE_FUNCS: dict[str, tuple[Callable[[], None], str, str]] = {
+    "guide": (page_start, "Start here", ":material/explore:"),
+    "overview": (page_overview, "Overview", ":material/dashboard:"),
+    "simulator": (page_simulator, "Reactor simulator", ":material/play_circle:"),
+    "scaleup": (page_scaleup, "Scale-up charts", ":material/show_chart:"),
+    "thermal": (page_thermal, "Thermal safety", ":material/local_fire_department:"),
+    "data": (page_data, "Data & sources", ":material/table_chart:"),
+}
+PAGES: dict[str, st.Page] = {}
+
+
+@st.dialog("Welcome to Ullage", width="medium")
+def welcome() -> None:
+    st.markdown(guide.WELCOME)
+    c1, c2 = st.columns(2)
+    if c1.button("Show me around", type="primary", use_container_width=True, icon=":material/explore:"):
+        st.session_state.welcomed = True
+        st.switch_page(PAGES["guide"])
+    if c2.button("Go to results", use_container_width=True, icon=":material/dashboard:"):
+        st.session_state.welcomed = True
+        st.switch_page(PAGES["overview"])
+
+
+# --------------------------------------------------------------------------- #
+# Entry points
+# --------------------------------------------------------------------------- #
+
+
+def _compute(text: str | None) -> None:
+    st.session_state.scan = None
+    st.session_state.study_text = text
+    if text is None:
+        return
+    try:
+        with st.spinner("Simulating every vessel size from lab to plant…"):
+            st.session_state.scan = run_cached(text)
+    except ValidationError as exc:
+        st.error("The study file has a problem:")
+        st.code(str(exc))
+    except (ValueError, RuntimeError) as exc:
+        st.error(f"Could not run this study: {exc}")
+
+
+def _build_pages() -> None:
+    PAGES.clear()
+    for key, (func, title, icon) in PAGE_FUNCS.items():
+        PAGES[key] = st.Page(func, title=title, icon=icon, url_path=key, default=key == "guide")
+
+
+def main() -> None:
+    st.set_page_config(page_title="Ullage", page_icon="⚗️", layout="wide")
+    st.markdown(CSS, unsafe_allow_html=True)
+    _build_pages()
+    nav = st.navigation(list(PAGES.values()), position="top")
+    _compute(sidebar())
+    if not st.session_state.get("welcomed"):
+        st.session_state.welcomed = True  # once per session, however the dialog is closed
+        welcome()
+    nav.run()
+
+
+def render_single_page(key: str) -> None:
+    """Render one page without navigation (used by tests)."""
+    st.markdown(CSS, unsafe_allow_html=True)
+    _build_pages()
+    _compute(sidebar())
+    PAGE_FUNCS[key][0]()

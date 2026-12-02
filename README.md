@@ -36,7 +36,9 @@ py -3.12 -m venv .venv
 .venv\Scripts\ullage web
 ```
 
-Opens in your browser at http://localhost:8501. Pages:
+Opens in your browser at http://localhost:8501. First time? A welcome pop-up and the **Start here**
+page walk you through a first run; every page has a **Page guide** button. Pages (top bar):
+- **Start here:** four-step first run, where to find what, colour key, glossary
 - **Overview:** critical scale per failure mode and a colour map of verdicts from lab to plant
 - **Reactor simulator:** an animated, to-scale drawing of the reactor at any scale (impeller, jacket, liquid level and temperature, feed, boiling), with live gauges and batch charts
 - **Scale-up charts:** heat removal, mixing, accumulation and process conditions vs. vessel size

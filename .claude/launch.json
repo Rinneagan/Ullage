@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "ullage-web",
-      "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "streamlit", "run", "src/ullage/web/app.py", "--server.headless", "true", "--server.port", "8501", "--browser.gatherUsageStats", "false"],
+      "runtimeExecutable": ".venv/Scripts/ullage.exe",
+      "runtimeArgs": ["web", "--port", "8501", "--headless"],
       "port": 8501
     }
   ]

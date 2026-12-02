@@ -13,16 +13,19 @@ import json
 from typing import Any
 
 _TEMPLATE = r"""<!doctype html>
-<html><head><meta charset="utf-8">
+<html data-theme="__THEME__"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
   :root { --ink:#24303c; --muted:#6b7785; --line:#9aa6b2; --steel:#c9d2db; --steel-dark:#8795a3;
           --panel:rgba(127,140,155,0.08); --accent:#3b7dd8; --ok:#2e9d5b; --warn:#e0a526; --fail:#d64545; }
+  :root[data-theme="dark"] { --ink:#e6ebf0; --muted:#a3aeb9; --line:#5d6a77; --steel:#6d7b89; --steel-dark:#a9b5c1;
+            --panel:rgba(200,210,220,0.07); }
   @media (prefers-color-scheme: dark) {
-    :root { --ink:#e6ebf0; --muted:#a3aeb9; --line:#5d6a77; --steel:#6d7b89; --steel-dark:#a9b5c1;
+    :root[data-theme="auto"] { --ink:#e6ebf0; --muted:#a3aeb9; --line:#5d6a77; --steel:#6d7b89; --steel-dark:#a9b5c1;
             --panel:rgba(200,210,220,0.07); }
   }
   html,body { margin:0; background:transparent; color:var(--ink);
-              font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+              font-family: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif; }
   .wrap { display:flex; flex-direction:column; gap:8px; }
   svg { width:100%; height:auto; display:block; }
   .controls { display:flex; align-items:center; gap:10px; padding:4px 6px; flex-wrap:wrap; }
@@ -280,6 +283,10 @@ requestAnimationFrame(frame);
 """
 
 
-def vessel_html(frames: dict[str, Any]) -> str:
-    """HTML for one animated vessel. ``frames`` comes from ``model.animation_frames``."""
-    return _TEMPLATE.replace("__DATA__", json.dumps(frames))
+def vessel_html(frames: dict[str, Any], theme: str | None = None) -> str:
+    """HTML for one animated vessel. ``frames`` comes from ``model.animation_frames``.
+
+    ``theme`` is "light" or "dark" to match the app; ``None`` follows the viewer's system setting.
+    """
+    mode = theme if theme in ("light", "dark") else "auto"
+    return _TEMPLATE.replace("__DATA__", json.dumps(frames)).replace("__THEME__", mode)
