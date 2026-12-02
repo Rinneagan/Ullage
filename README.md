@@ -1,1 +1,51 @@
 # Ullage
+
+**Screen a lab-scale reaction recipe for scale-up failure modes, from the lab flask to the plant reactor.**
+
+*Ullage* is the headroom left above the liquid in a tank: the margin before trouble.
+Ullage measures how much margin a process has left at every vessel size before
+something fails, and **at what scale** it first fails.
+
+> Status: **v0.1 (in development)**. Not yet validated. Do not use for real safety decisions.
+
+## What v0.1 checks
+
+| ID | Failure mode | Criterion |
+|---|---|---|
+| F1 | Heat removal | Peak heat release vs. maximum jacket cooling |
+| F2 | Thermal runaway | Stoessel criticality class (MTSR, MTT, T_D24) |
+| F3 | Macromixing | Reaction half-life ≥ 8 × blend time |
+| F8 | Feed accumulation (semibatch) | Peak unreacted dosed reactant |
+
+Planned: meso/micromixing selectivity, gas–liquid mass transfer, solids suspension,
+heat-up time, Monte Carlo uncertainty, HTML report and a web app. See
+[docs/architecture.md](docs/architecture.md).
+
+## Quick start
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\ullage run cases\example_semibatch\study.yaml --detail
+```
+
+Other commands:
+
+```powershell
+.venv\Scripts\ullage correlations     # every correlation, its source and valid range
+.venv\Scripts\python -m pytest        # tests
+```
+
+## Writing a study file
+
+See [cases/example_semibatch/study.yaml](cases/example_semibatch/study.yaml). Quantities can be
+written with units (`"25 °C"`, `"2 h"`, `"45 kJ/mol"`, `"1.2 L/mol/s"`). Bare numbers are read
+as °C for temperatures, rpm for agitator speed and SI for everything else.
+
+Any key parameter can carry uncertainty, for example
+`Ea: {dist: normal, mean: 60 kJ/mol, sd: 5 kJ/mol}` (used from v0.3).
+
+## Project documents
+
+- [Literature review and novelty check](docs/literature-review.md)
+- [Software architecture and roadmap](docs/architecture.md)

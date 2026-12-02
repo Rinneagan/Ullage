@@ -1,0 +1,62 @@
+# ILLUSTRATIVE EXAMPLE - fictional numbers chosen to exercise Ullage v0.1.
+# This is NOT real process data and must not be used as a validation case.
+
+name: Illustrative exothermic semibatch (A + B -> P, side reaction P + B -> S)
+description: >
+  Fictional example. B is dosed over 2 h into A at 40 °C. Exothermic main reaction,
+  slower and more temperature-sensitive consecutive side reaction.
+
+recipe:
+  T_process: 40 °C
+  MTT: 80 °C              # solvent boiling point (open system, reflux)
+  hold_time: 1 h
+  properties:
+    rho: 900 kg/m3
+    cp: 1900 J/kg/K
+    mu: 1.0 mPa*s
+    k: 0.15 W/m/K
+  initial:
+    A: 2.0 mol/L
+  feed:
+    concentrations: {B: 4.9 mol/L}
+    volume_fraction: 0.3  # feed volume / final working volume -> 1.05 eq B
+    dosing_time: 2 h
+  reactions:
+    - name: main
+      stoich: {A: -1, B: -1, P: 1}
+      k_ref: 5.0e-3 L/mol/s
+      T_ref: 40 °C
+      Ea: {dist: normal, mean: 60 kJ/mol, sd: 5 kJ/mol}
+      dH: -150 kJ/mol
+    - name: side (consecutive)
+      stoich: {P: -1, B: -1, S: 1}
+      k_ref: 2.0e-4 L/mol/s
+      T_ref: 40 °C
+      Ea: 90 kJ/mol
+      dH: -100 kJ/mol
+  decomposition:
+    T_D24: 135 °C
+
+lab:
+  V_working: 1 L
+  N: 600 rpm
+  H_over_T: 1.0
+  impeller: {type: pitched_blade, D_over_T: 0.4}
+  jacket:                  # jacketed glass lab reactor
+    T_coolant_min: 0 °C
+    h_jacket: 1500 W/m2/K
+    wall_thickness: 3 mm
+    wall_k: 1.0 W/m/K
+
+plant:
+  scales: [100 L, 1 m3, 6.3 m3, 16 m3]
+  scaleup_rule: constant_P_per_V
+  max_tip_speed: 5 m/s
+  vessel:                  # stainless steel plant reactors, geometrically similar
+    H_over_T: 1.0
+    impeller: {type: pitched_blade, D_over_T: 0.4}
+    jacket:
+      T_coolant_min: 5 °C
+      h_jacket: 1000 W/m2/K
+      wall_thickness: 12 mm
+      wall_k: 16 W/m/K

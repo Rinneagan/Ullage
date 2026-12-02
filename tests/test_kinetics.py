@@ -1,0 +1,72 @@
+import numpy as np
+import pytest
+
+from ullage.kinetics import KineticModel, simulate
+
+from conftest import make_recipe
+
+
+def test_isothermal_second_order_batch_matches_analytic():
+    recipe = make_recipe()
+    model = KineticModel(recipe)
+    sim = simulate(recipe, model, V_final=1.0)
+    k = 1e-6  # m³/mol/s
+    C0 = 1000.0  # mol/m³
+    C_analytic = C0 / (1 + k * C0 * sim.t)
+    C_A = sim.n[model.index["A"]] / sim.V
+    assert np.allclose(C_A, C_analytic, rtol=1e-4)
+
+
+def test_heat_release_integrates_to_reaction_enthalpy():
+    recipe = make_recipe()
+    model = KineticModel(recipe)
+    sim = simulate(recipe, model, V_final=1.0)
+    converted = 1000.0 - sim.n[model.index["A"], -1]
+    heat = np.trapezoid(sim.Q_rx, sim.t)
+    assert heat == pytest.approx(converted * 100e3, rel=1e-3)
+
+
+def test_adiabatic_batch_reaches_adiabatic_rise():
+    recipe = make_recipe(reactions=[
+        {"stoich": {"A": -1, "B": -1, "P": 1}, "k_ref": "1 L/mol/s", "T_ref": 50,
+         "Ea": "50 kJ/mol", "dH": "-100 kJ/mol"}
+    ])
+    model = KineticModel(recipe)
+    sim = simulate(recipe, model, V_final=1.0, mode="cooling_limited", UA=lambda V: 1e-12, T_jacket_min=273.15)
+    dT_ad = 1000 * 100e3 / (1000 * 4000)  # 25 K
+    assert sim.dT_ad == pytest.approx(dT_ad)
+    assert sim.T[-1] - sim.T[0] == pytest.approx(dT_ad, rel=1e-3)
+    # Batch: everything is "accumulated" at t = 0, so MTSR = T_p + dT_ad
+    assert sim.MTSR == pytest.approx(recipe.T_process + dT_ad, rel=1e-4)
+
+
+def _semibatch(k_ref: str):
+    return make_recipe(
+        initial={"A": "1 mol/L"},
+        feed={"concentrations": {"B": "4 mol/L"}, "volume_fraction": 0.2, "dosing_time": "1 h"},
+        reactions=[{"stoich": {"A": -1, "B": -1, "P": 1}, "k_ref": k_ref, "T_ref": 50,
+                    "Ea": "50 kJ/mol", "dH": "-100 kJ/mol"}],
+    )
+
+
+def test_fast_semibatch_has_little_accumulation():
+    recipe = _semibatch("10 L/mol/s")
+    sim = simulate(recipe, KineticModel(recipe), V_final=1.0)
+    assert sim.key == "B"
+    assert sim.X_ac_max < 0.01
+
+
+def test_slow_semibatch_accumulates_whole_feed():
+    recipe = _semibatch("1e-9 L/mol/s")
+    sim = simulate(recipe, KineticModel(recipe), V_final=1.0)
+    assert sim.X_ac_max == pytest.approx(1.0, abs=1e-3)
+    assert sim.V[-1] == pytest.approx(1.0)
+
+
+def test_amounts_scale_linearly_with_volume():
+    recipe = _semibatch("1e-2 L/mol/s")
+    model = KineticModel(recipe)
+    small = simulate(recipe, model, V_final=0.001)
+    big = simulate(recipe, model, V_final=10.0)
+    assert np.allclose(big.Q_rx, small.Q_rx * 1e4, rtol=1e-5)
+    assert np.allclose(big.X_ac, small.X_ac, atol=1e-6)

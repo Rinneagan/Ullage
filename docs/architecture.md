@@ -1,0 +1,315 @@
+# Software Architecture: Scale-Up Failure Screening Framework
+
+*Working document. Status: v0 design (2026-12-02). Name: **Ullage** (Python package `ullage`, free on PyPI as of 2026-12-02). In tank engineering, ullage is the headroom left above the liquid: the margin before trouble, which is what this tool measures at every scale.*
+
+---
+
+## 1. What the software does
+
+**Input:** a lab-scale recipe (chemistry, kinetics, thermochemistry, physical properties, lab vessel) plus the target plant scales.
+**Output:** for every scale from lab to plant, which failure modes appear and **at what critical scale** each first appears, with uncertainty and a plain-language explanation of why.
+
+```
+recipe.yaml ──► validate ──► build scale series ──► for each scale:
+                                                      ├─ hydrodynamics (Re, P/V, ε, blend time…)
+                                                      ├─ heat transfer (U, A, cooling capacity)
+                                                      ├─ kinetics + energy balance (ODE)
+                                                      └─ failure-mode evaluators ──► margins
+                                                 ──► critical scale per mode
+                                                 ──► Monte Carlo / sensitivity (optional)
+                                                 ──► report (tables, plots, explanations)
+```
+
+### Design principles
+1. **Mechanistic first.** Physics and published correlations; ML only later as surrogates for speed.
+2. **Every correlation is traceable.** Each carries its source citation and validity range, so the paper's methods table can be generated from the code.
+3. **Never extrapolate silently.** Outside a correlation's validity range, the result is flagged.
+4. **Every number can carry uncertainty.** Any input can be a distribution, not just a value.
+5. **Explainable verdicts.** Each failure says which timescales or heat rates crossed and by how much.
+6. **Reproducible.** The paper's figures come from scripts in the repo, run from pinned case files.
+
+---
+
+## 2. Scope
+
+### v1 scope (what the paper validates)
+- **Reactor:** stirred tank with jacket, batch or semibatch (dosed) operation.
+- **Phases:** homogeneous liquid (core); gas–liquid and solid–liquid as added modules.
+- **Impellers:** Rushton turbine, pitched-blade turbine, retreat curve (glass-lined), hydrofoil.
+- **Scale series:** geometric similarity *or* a catalogue of standard vessel sizes.
+- **Scale-up rule:** constant P/V, constant tip speed, constant blend time, constant N (user choice, or compare all).
+
+### Out of scope for v1
+CFD, continuous/flow reactors, crystallisation kinetics, multi-impeller tall vessels, non-Newtonian fluids (all candidate future work).
+
+---
+
+## 3. Failure modes evaluated
+
+Each evaluator returns a **margin** (>0 safe, <0 failing), a verdict (`OK` / `WARN` / `FAIL`), the numbers behind it and an explanation.
+
+| # | Failure mode | Criterion (default, configurable) | Key quantities |
+|---|---|---|---|
+| F1 | **Heat removal insufficient** | max heat generation rate q_rx,max ≤ fraction × cooling capacity U·A·(T_r − T_j) | U from film correlations, jacket area A ∝ V^(2/3) |
+| F2 | **Thermal runaway (Stoessel)** | criticality class ≤ user limit (default 2) | MTSR = T_p + X_ac·ΔT_ad, T_D24 from decomposition data, MTT |
+| F3 | **Macromixing too slow** | reaction half-life t½ ≥ 8·θ_blend (rule of thumb [The Chemical Engineer]) | blend time θ₉₅ |
+| F4 | **Mesomixing (feed-zone) selectivity loss** | Da_meso = t_meso / t_rxn below threshold | feed rate, local ε at feed point |
+| F5 | **Micromixing selectivity loss** | Da_micro = t_E / t_rxn below threshold | engulfment time t_E ∝ (ν/ε)^½ |
+| F6 | **Gas–liquid mass-transfer limit** | 1/kLa ≪ t_rxn (gas-consuming reactions) | kLa correlations |
+| F7 | **Solids not suspended** | N ≥ N_js (Zwietering) | particle size, Δρ, solids loading |
+| F8 | **Dosing-controlled accumulation** | X_ac,max ≤ limit (semibatch) | accumulation profile from ODE |
+| F9 | **Heat-up/cool-down too slow** | cycle-time ratio vs lab | thermal time constant ρ·c_p·V/(U·A) |
+
+Later (v2): **Boundary-diagram thermal criterion (Maestri/Rota)** as an alternative to F2 for semibatch.
+
+Thresholds default to literature values and are stored in one config file, cited. **Exact constants are verified against primary sources during implementation**; any marked `TODO-verify` in code is not paper-ready.
+
+---
+
+## 4. Package structure
+
+> **As built in v0.1 (2026-12-02):** a flatter layout than the target below. `src/ullage/` has
+> `units.py`, `schema.py`, `geometry.py`, `kinetics.py` (kinetic model + reactor ODE), `safety.py`,
+> `context.py` (per-scale calculations), `evaluators.py` (F1, F2, F3, F8), `engine.py` (scan + critical
+> scale), `report.py`, `cli.py`, and `correlations/` (`registry.py`, `power.py`, `blending.py`,
+> `heat_transfer.py`). Modules split into the packages below as they grow.
+> Tests: 45 passing (`pytest`). Example: `cases/example_semibatch/` (fictional numbers).
+
+Target layout:
+
+```
+Believer/
+├── pyproject.toml
+├── README.md
+├── docs/
+│   ├── literature-review.md
+│   ├── architecture.md          ← this file
+│   └── correlations.md          ← auto-generated table of correlations + citations
+├── src/ullage/
+│   ├── __init__.py
+│   ├── units.py                 # SI units helpers (pint at the boundary only)
+│   ├── schema/                  # input models (pydantic)
+│   │   ├── recipe.py            # Recipe, Species, Reaction, Feed, Decomposition
+│   │   ├── vessel.py            # Vessel, Impeller, Jacket, Baffles
+│   │   └── uncertain.py         # Uncertain[float]: fixed | normal | lognormal | uniform | triangular
+│   ├── geometry/
+│   │   ├── scaling.py           # geometric-similarity scale series
+│   │   └── catalogue.py         # standard vessel sizes (data file)
+│   ├── correlations/            # pure functions, each registered with metadata
+│   │   ├── registry.py          # @correlation(source=..., valid={"Re": (1e4, None)})
+│   │   ├── power.py             # Np(Re, impeller)
+│   │   ├── blending.py          # blend time (turbulent/transitional)
+│   │   ├── micromixing.py       # engulfment time, Kolmogorov scale
+│   │   ├── mesomixing.py        # feed-plume times (Bałdyga–Bourne)
+│   │   ├── heat_transfer.py     # inside-film Nu, wall, jacket, overall U
+│   │   ├── mass_transfer.py     # kLa (van't Riet etc.)
+│   │   └── suspension.py        # Zwietering N_js
+│   ├── kinetics/
+│   │   ├── model.py             # rate laws, Arrhenius, stoichiometry matrix
+│   │   └── reactor_ode.py       # semibatch mass + energy balance (scipy solve_ivp)
+│   ├── safety/
+│   │   ├── stoessel.py          # ΔT_ad, MTSR, TMR_ad, T_D24, criticality class
+│   │   └── boundary_diagrams.py # v2
+│   ├── evaluators/              # F1…F9, one file each, common interface
+│   │   ├── base.py              # FailureMode protocol, FailureResult dataclass
+│   │   └── …
+│   ├── engine/
+│   │   ├── scan.py              # run all evaluators across the scale series
+│   │   ├── critical_scale.py    # find V where margin crosses 0 (log-interpolation / brentq)
+│   │   └── context.py           # ScaleContext: all derived quantities at one scale (cached)
+│   ├── uncertainty/
+│   │   ├── sampling.py          # Latin hypercube (scipy.stats.qmc)
+│   │   ├── montecarlo.py        # P(fail) vs scale; critical-scale distribution
+│   │   └── sensitivity.py       # Sobol indices (SALib)
+│   ├── report/
+│   │   ├── explain.py           # plain-language explanations from FailureResult
+│   │   ├── plots.py             # margin-vs-scale chart, P(fail) bands, regime map
+│   │   └── html.py              # single-file HTML report
+│   └── cli.py                   # `ullage run recipe.yaml`
+├── cases/                       # validation cases (inputs + expected outcomes + sources)
+│   ├── bourne4/
+│   ├── villermaux_dushman/
+│   ├── t2_mcmt/
+│   └── bechamp/
+├── paper/
+│   └── figures.py               # regenerates every figure in the paper
+└── tests/
+    ├── test_correlations.py     # against textbook worked examples
+    ├── test_stoessel.py
+    ├── test_reactor_ode.py      # vs analytical solutions
+    └── test_cases.py            # validation benchmark (slow marker)
+```
+
+---
+
+## 5. Core data model
+
+```python
+# schema/uncertain.py
+Uncertain = float | Dist          # Dist = Normal(mu, sd) | LogNormal(...) | Uniform(lo, hi) | Triangular(...)
+
+# schema/recipe.py
+class Species:      name, MW, rho, cp, mu (viscosity), D (diffusivity, optional)
+class Reaction:     stoich: dict[str, float], k_ref: Uncertain, Ea: Uncertain, T_ref, orders, dH: Uncertain
+class Feed:         species, total_amount, dosing_time: Uncertain, feed_point: "surface"|"impeller"
+class Decomposition: onset_T | (Ea, A, q) | T_D24 directly       # from DSC / ARC
+class Recipe:       species, reactions, initial_charge, feeds, T_process, MTT, decomposition, mode: batch|semibatch
+
+# schema/vessel.py
+class Impeller:     type, D_over_T, n_impellers, Np_turbulent (optional override)
+class Jacket:       type, T_coolant, h_jacket | flow data, wall_material, wall_thickness, fouling
+class Vessel:       V_working, T (diameter), H_over_T, impeller, jacket, baffled: bool
+
+class Study:        recipe, lab_vessel, plant_scales: list[V] | catalogue, scaleup_rule, criteria_overrides
+```
+
+```python
+# evaluators/base.py
+@dataclass
+class FailureResult:
+    mode: str                     # "F3_macromixing"
+    scale_V: float
+    margin: float                 # dimensionless, >0 OK
+    verdict: Literal["OK", "WARN", "FAIL"]
+    quantities: dict[str, float]  # e.g. {"t_half": 42.0, "theta_blend": 9.1}
+    explanation: str
+    extrapolated: list[str]       # correlations used outside validity range
+
+class FailureMode(Protocol):
+    id: str
+    def applies(self, study: Study) -> bool: ...          # e.g. F7 only if solids present
+    def evaluate(self, ctx: ScaleContext) -> FailureResult: ...
+```
+
+**`ScaleContext`** computes each derived quantity once per scale (Re, N, P/V, ε, θ_blend, U, A, ODE solution…) and caches it, so evaluators stay small and the ODE runs once per scale.
+
+---
+
+## 6. Key algorithms
+
+### 6.1 Scale series
+- Geometric similarity: T ∝ V^(1/3), all ratios fixed. Agitator speed from the scale-up rule, e.g. constant P/V gives N ∝ T^(-2/3).
+- Default series: log-spaced from lab V to largest target (~25 points) plus the user's named scales.
+
+### 6.2 Reactor ODE (per scale)
+Semibatch mass and energy balances with dosing, jacket cooling U·A(T−T_j), and the reaction heat. Output: T(t), concentrations, heat-release rate q_rx(t), accumulation X_ac(t). Solved with `solve_ivp` (BDF or LSODA for stiff systems).
+- **Two runs per scale:** (a) normal operation, giving q_rx,max and X_ac,max; (b) **cooling-failure scenario** at the worst time (max accumulation), giving MTSR directly as a check on the analytical MTSR.
+
+### 6.3 Critical scale
+For each mode, margin(V) is evaluated on the series; the first sign change is refined with `brentq` on log V. Reported as `V_crit` (or "no failure up to V_max", or "already failing at lab scale").
+
+### 6.4 Uncertainty (RQ3)
+1. Sample uncertain inputs with Latin hypercube (N ≈ 500–2000).
+2. Run the scan for each sample (parallel with `concurrent.futures`; a Gaussian-process surrogate on the ODE outputs is a v2 speed-up).
+3. Outputs:
+   - **P(fail) vs scale** for each mode (the paper's headline figure)
+   - **distribution of V_crit** (median, 5–95% band)
+   - **Sobol indices**: which inputs drive each critical scale (kinetics? U? blend-time constant?)
+
+### 6.5 Correlation registry and validity guard
+```python
+@correlation(
+    name="blend_time_turbulent",
+    source="Grenville & Nienow, Handbook of Industrial Mixing (2004), ch. 9",
+    valid={"Re": (1e4, None), "H_over_T": (0.9, 1.1)},
+)
+def blend_time_turbulent(N, Np, D, T): ...
+```
+- When an input is out of range, a warning is attached to the context and appears on every `FailureResult` that used it.
+- `ullage correlations --markdown` writes `docs/correlations.md` for the paper.
+
+---
+
+## 7. Interfaces
+
+| Interface | Version | Purpose |
+|---|---|---|
+| **Python API** | v0.1 | `Study.from_yaml(...).scan()` for research and notebooks |
+| **CLI** | v0.1 | `ullage run cases/t2_mcmt/study.yaml --mc 1000 --report out.html` |
+| **HTML report** | v0.2 | Shareable single file: verdict table, margin-vs-scale plots, explanations |
+| **Web app** (Streamlit; hosted, e.g. Streamlit Community Cloud) | v0.4 | Browser use, nothing to install: fill a form instead of writing YAML. Calls the same engine, so results match the CLI and the paper exactly |
+
+### Example input (`study.yaml`, abridged)
+```yaml
+recipe:
+  mode: semibatch
+  T_process: 25 °C
+  MTT: 65 °C            # solvent boiling point
+  species: [...]
+  reactions:
+    - stoich: {A: -1, B: -1, R: 1}
+      k_ref: {dist: lognormal, median: 1.2e3, gsd: 1.5}   # L/mol/s at T_ref
+      Ea: {dist: normal, mean: 45 kJ/mol, sd: 5 kJ/mol}
+      dH: -180 kJ/mol
+    - stoich: {R: -1, B: -1, S: 1}   # undesired consecutive reaction
+      ...
+  feeds:
+    - {species: B, amount: 1.05 eq, dosing_time: 2 h, feed_point: surface}
+  decomposition: {T_D24: 140 °C}
+lab_vessel: {V_working: 1 L, impeller: {type: pitched_blade, D_over_T: 0.4}, ...}
+plant_scales: [100 L, 1 m3, 6.3 m3]
+scaleup_rule: constant_P_per_V
+```
+
+### Example output (text summary)
+```
+Mode                       Critical scale    Verdict at 6.3 m³   Why
+F1 heat removal            2.1 m³ (1.4–3.0)  FAIL                q_rx,max = 38 W/kg > 0.8·cooling 27 W/kg
+F2 Stoessel class          —                 class 2 (OK)        MTSR 58 °C < MTT 65 °C < T_D24 140 °C
+F4 mesomixing selectivity  450 L (210–900)   FAIL                feed-zone time 3.1 s vs reaction 0.9 s
+F3 macromixing             —                 OK                  t½ = 40 s ≥ 8·θ_blend = 24 s
+⚠ blend-time correlation extrapolated at 1 L (Re = 6,200 < 10,000)
+```
+*(numbers are illustrative)*
+
+---
+
+## 8. Validation and testing
+
+| Layer | How | Pass criterion |
+|---|---|---|
+| Correlations | Unit tests against worked examples in *Handbook of Industrial Mixing* and Stoessel | match to stated precision |
+| ODE | Compare with analytical solutions (isothermal batch, adiabatic batch ΔT_ad) | < 0.1% error |
+| Stoessel | Textbook examples of criticality classes | exact class |
+| **Benchmark cases** (paper) | `cases/*`: published data → predicted outcome vs observed | see RQ1–RQ4 |
+
+**Benchmark case file format:** `study.yaml` + `expected.yaml` (observed outcome, e.g. "selectivity drops at 100 L" or "runaway on cooling failure") + `SOURCE.md` (citation, extracted data, assumptions). This folder can be published as the **scale-up benchmark dataset**.
+
+---
+
+## 9. Tech stack
+
+| Need | Choice | Why |
+|---|---|---|
+| Language | Python 3.12 | Already installed; scientific ecosystem |
+| Input validation | pydantic v2 | Clear errors on bad recipes |
+| Units | pint (input/output only) | Users write `2 h`, `45 kJ/mol`; core runs in SI floats for speed |
+| Numerics | numpy, scipy (`solve_ivp`, `brentq`, `qmc`) | Standard, reliable |
+| Sensitivity | SALib | Standard Sobol implementation |
+| Plots | matplotlib (paper), plotly (HTML report) | Publication-quality plus interactive |
+| CLI | typer | Simple |
+| UI (later) | Streamlit | Fast to build, Python-only |
+| Tests | pytest (+ `slow` marker for benchmark) | |
+| Packaging | `pyproject.toml`, uv or pip | |
+| Licence | MIT or Apache-2.0 | Open-source, citable (Zenodo DOI) |
+
+---
+
+## 10. Roadmap (aligned with the paper)
+
+| Version | Weeks | Delivers | Paper link |
+|---|---|---|---|
+| **v0.1** | 3–5 | Schema, geometry, power/blend/heat correlations, batch+semibatch ODE, F1, F2, F3, F8, deterministic scan, CLI text output | Methods §2–3 |
+| **v0.2** | 6–7 | Meso/micromixing (F4, F5) + competitive-consecutive kinetics; Bourne / Villermaux–Dushman cases | **RQ1** |
+| **v0.3** | 8–9 | Monte Carlo, P(fail) curves, V_crit distribution, Sobol | **RQ3** |
+| **v0.4** | 10–11 | T2 MCMT case, Bechamp case, HTML report | **RQ2, RQ4** |
+| **v0.5** | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
+| **v1.0** | 14–16 | Docs, correlation table, benchmark dataset release, Zenodo DOI | Submission + JOSS paper |
+
+---
+
+## 11. Open decisions
+1. ~~Package name~~: **decided: Ullage** (2026-12-02). Form: **engine first, then web app** (Python library + CLI for research; browser app on the same engine for everyone else).
+2. **Licence**: MIT (simplest) vs Apache-2.0 (patent clause).
+3. **Kinetics input when unknown:** v1 requires kinetics. A kinetics-light mode (calorimetry heat-flow curve only, in the spirit of Maestri/Rota's kinetics-free method) could come in v2.
+4. **Vessel catalogue data:** generic standard sizes (DIN 28136 glass-lined series) vs user-supplied.

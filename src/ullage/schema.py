@@ -1,0 +1,279 @@
+"""Input models: the study file a user writes, validated with pydantic.
+
+A *study* is a lab recipe (scale-independent), the lab vessel it was run in,
+and the plant scales to screen. Amounts are given as concentrations and volume
+fractions, so the same recipe applies at every scale.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated, Literal
+
+import yaml
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
+from ullage.units import parse
+
+# --------------------------------------------------------------------------- #
+# Quantity field types
+# --------------------------------------------------------------------------- #
+
+
+def _fixed(si_unit: str, bare_unit: str | None = None):
+    return Annotated[float, BeforeValidator(lambda v: parse(v, si_unit, bare_unit))]
+
+
+_DIST_PARAMS = {
+    "normal": ("mean", "sd"),
+    "lognormal": ("median", "gsd"),
+    "uniform": ("low", "high"),
+    "triangular": ("low", "mode", "high"),
+}
+
+
+class Uncertain(BaseModel):
+    """A value that may carry an uncertainty distribution.
+
+    v0.1 uses only ``nominal``; the distribution is stored for Monte Carlo (v0.3).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    nominal: float
+    dist: Literal["fixed", "normal", "lognormal", "uniform", "triangular"] = "fixed"
+    params: dict[str, float] = Field(default_factory=dict)
+
+    def __float__(self) -> float:
+        return self.nominal
+
+
+def _to_uncertain(si_unit: str, bare_unit: str | None):
+    def convert(value: object) -> object:
+        if isinstance(value, Uncertain):
+            return value
+        if isinstance(value, dict) and "dist" in value:
+            dist = value["dist"]
+            if dist not in _DIST_PARAMS:
+                raise ValueError(f"Unknown distribution {dist!r}; use one of {sorted(_DIST_PARAMS)}")
+            keys = _DIST_PARAMS[dist]
+            unknown = set(value) - {"dist", *keys}
+            missing = [k for k in keys if k not in value]
+            if missing or unknown:
+                raise ValueError(f"A {dist} distribution needs exactly {keys}")
+            params = {
+                k: float(value[k]) if k == "gsd" else parse(value[k], si_unit, bare_unit)
+                for k in keys
+            }
+            if dist == "normal" and params["sd"] <= 0:
+                raise ValueError("sd must be positive")
+            if dist == "lognormal" and params["gsd"] <= 1:
+                raise ValueError("gsd (geometric standard deviation) must be greater than 1")
+            if dist in ("uniform", "triangular") and not params["low"] < params["high"]:
+                raise ValueError("low must be less than high")
+            nominal = {
+                "normal": lambda p: p["mean"],
+                "lognormal": lambda p: p["median"],
+                "uniform": lambda p: 0.5 * (p["low"] + p["high"]),
+                "triangular": lambda p: p["mode"],
+            }[dist](params)
+            return Uncertain(nominal=nominal, dist=dist, params=params)
+        return Uncertain(nominal=parse(value, si_unit, bare_unit))
+
+    return convert
+
+
+def _uncertain(si_unit: str, bare_unit: str | None = None):
+    return Annotated[Uncertain, BeforeValidator(_to_uncertain(si_unit, bare_unit))]
+
+
+Temperature = _fixed("K", "degC")
+Volume = _fixed("m**3")
+Concentration = _fixed("mol/m**3")
+Time = _fixed("s")
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# --------------------------------------------------------------------------- #
+# Recipe (scale-independent)
+# --------------------------------------------------------------------------- #
+
+
+class Properties(_Model):
+    """Liquid properties of the reaction mixture (assumed constant)."""
+
+    rho: _fixed("kg/m**3")
+    cp: _fixed("J/kg/K")
+    mu: _fixed("Pa*s")
+    k: _fixed("W/m/K")
+
+
+class Reaction(_Model):
+    """Power-law reaction ``r = k(T) * prod(C_i ** order_i)`` in mol/m³/s.
+
+    ``dH`` is per mole of reaction extent (negative = exothermic).
+    """
+
+    name: str = ""
+    stoich: dict[str, float]
+    orders: dict[str, float] | None = None
+    k_ref: _uncertain("base")
+    T_ref: Temperature
+    Ea: _uncertain("J/mol")
+    dH: _uncertain("J/mol")
+
+    @model_validator(mode="after")
+    def _check(self) -> "Reaction":
+        if not any(v < 0 for v in self.stoich.values()):
+            raise ValueError(f"Reaction {self.name!r} has no reactants (negative coefficients)")
+        if self.orders is not None:
+            extra = set(self.orders) - set(self.stoich)
+            if extra:
+                raise ValueError(f"Reaction {self.name!r}: orders given for species not in stoich: {extra}")
+        return self
+
+    def rate_orders(self) -> dict[str, float]:
+        """Explicit orders, or elementary orders from the stoichiometry."""
+        if self.orders is not None:
+            return dict(self.orders)
+        return {s: -v for s, v in self.stoich.items() if v < 0}
+
+
+class Feed(_Model):
+    """A dosed feed (semibatch). Volume fraction = feed volume / final working volume."""
+
+    concentrations: dict[str, Concentration]
+    volume_fraction: float = Field(gt=0, lt=1)
+    dosing_time: _uncertain("s")
+    T_feed: Temperature | None = None
+
+
+class Decomposition(_Model):
+    """Thermal stability of the reaction mass: give T_D24 directly, or an
+    Arrhenius heat-release rate (from DSC/ARC) to compute it."""
+
+    T_D24: Temperature | None = None
+    q_ref: _fixed("W/kg") | None = None
+    T_ref: Temperature | None = None
+    Ea: _fixed("J/mol") | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "Decomposition":
+        arrhenius = (self.q_ref, self.T_ref, self.Ea)
+        if self.T_D24 is None and any(v is None for v in arrhenius):
+            raise ValueError("decomposition needs T_D24, or all of q_ref, T_ref and Ea")
+        return self
+
+
+class Recipe(_Model):
+    T_process: Temperature
+    MTT: Temperature
+    properties: Properties
+    reactions: list[Reaction] = Field(min_length=1)
+    initial: dict[str, Concentration]
+    feed: Feed | None = None
+    hold_time: Time = 3600.0
+    decomposition: Decomposition | None = None
+
+    @property
+    def mode(self) -> Literal["batch", "semibatch"]:
+        return "semibatch" if self.feed is not None else "batch"
+
+    @property
+    def species(self) -> list[str]:
+        names: list[str] = []
+        for rx in self.reactions:
+            names.extend(rx.stoich)
+        names.extend(self.initial)
+        if self.feed:
+            names.extend(self.feed.concentrations)
+        return list(dict.fromkeys(names))
+
+
+# --------------------------------------------------------------------------- #
+# Vessels
+# --------------------------------------------------------------------------- #
+
+ImpellerType = Literal["rushton", "pitched_blade", "hydrofoil", "retreat_curve"]
+
+
+class Impeller(_Model):
+    type: ImpellerType
+    D_over_T: float = Field(gt=0, lt=1)
+    Np: float | None = Field(default=None, gt=0, description="Override turbulent power number")
+    C_h: float | None = Field(default=None, gt=0, description="Override heat-transfer constant")
+
+
+class Jacket(_Model):
+    T_coolant_min: Temperature
+    T_coolant_max: Temperature | None = None
+    h_jacket: _uncertain("W/m**2/K") = Uncertain(nominal=1000.0)
+    wall_thickness: _fixed("m") = 0.010
+    wall_k: _fixed("W/m/K") = 16.0
+    fouling: _fixed("m**2*K/W") = 2.0e-4
+
+
+class VesselDesign(_Model):
+    """A vessel family; geometry follows from working volume at fixed ratios."""
+
+    H_over_T: float = Field(default=1.0, gt=0)
+    impeller: Impeller
+    jacket: Jacket
+
+
+class Lab(VesselDesign):
+    V_working: Volume = Field(gt=0)
+    N: _fixed("revolution/second", "rpm") = Field(gt=0)
+    UA: _fixed("W/K") | None = Field(default=None, gt=0, description="Measured lab UA at full volume")
+
+
+ScaleUpRule = Literal["constant_P_per_V", "constant_tip_speed", "constant_N", "constant_blend_time"]
+
+
+class Plant(_Model):
+    scales: list[Volume] = Field(min_length=1)
+    vessel: VesselDesign | None = None
+    scaleup_rule: ScaleUpRule = "constant_P_per_V"
+    max_tip_speed: _fixed("m/s") | None = None
+    max_P_per_V: _fixed("W/m**3") | None = None
+
+
+class Criteria(_Model):
+    """Thresholds. Values marked 'project default' are screening choices, not literature."""
+
+    heat_ratio_warn: float = 0.8  # project default
+    heat_ratio_fail: float = 1.0  # physical limit
+    stoessel_max_class: int = Field(default=2, ge=1, le=5)
+    macromixing_factor: float = 8.0  # t_half >= 8 * blend time (The Chemical Engineer, Rules of Thumb)
+    accumulation_warn: float = 0.25  # project default
+    accumulation_fail: float = 0.5  # project default
+    controller_gain: float = Field(default=5.0, gt=0)
+
+
+class Study(_Model):
+    name: str = "study"
+    description: str = ""
+    recipe: Recipe
+    lab: Lab
+    plant: Plant
+    criteria: Criteria = Criteria()
+    n_points: int = Field(default=25, ge=3, le=200)
+
+    @model_validator(mode="after")
+    def _check(self) -> "Study":
+        too_small = [V for V in self.plant.scales if V <= self.lab.V_working]
+        if too_small:
+            raise ValueError("every plant scale must be larger than the lab working volume")
+        return self
+
+    @property
+    def plant_design(self) -> VesselDesign:
+        return self.plant.vessel or self.lab
+
+    @classmethod
+    def from_yaml(cls, path: str | Path) -> "Study":
+        with open(path, encoding="utf-8") as fh:
+            return cls.model_validate(yaml.safe_load(fh))

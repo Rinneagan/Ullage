@@ -1,0 +1,90 @@
+"""Plain-text report of a scale scan."""
+
+from __future__ import annotations
+
+from ullage.engine import CriticalScale, ScanResult
+from ullage.units import format_volume, to_celsius
+
+
+def _critical_text(c: CriticalScale, V_max: float) -> str:
+    if c.status == "lab":
+        return "fails at lab scale"
+    if c.status == "none":
+        return f"none up to {format_volume(V_max)}"
+    return f"{format_volume(c.V)}"
+
+
+def _table(rows: list[list[str]], header: list[str]) -> str:
+    widths = [max(len(r[i]) for r in [header, *rows]) for i in range(len(header))]
+    fmt = lambda r: "  ".join(c.ljust(w) for c, w in zip(r, widths)).rstrip()  # noqa: E731
+    return "\n".join([fmt(header), fmt(["-" * w for w in widths]), *map(fmt, rows)])
+
+
+def text_report(scan: ScanResult, detail: bool = False) -> str:
+    study = scan.study
+    recipe = study.recipe
+    lab = scan.analysis.lab
+    plant_scales = sorted(study.plant.scales)
+    V_max = plant_scales[-1]
+    iso = scan.analysis.iso
+    out: list[str] = []
+
+    out.append(f"Ullage scale-up screen: {study.name}")
+    if study.description:
+        out.append(study.description.strip())
+    out.append("")
+    out.append(
+        f"Lab: {format_volume(study.lab.V_working)}, {study.lab.impeller.type.replace('_', ' ')}, "
+        f"{lab.agitation.N * 60:.0f} rpm, P/V {lab.agitation.P_per_V:.3g} W/m³, "
+        f"blend time {lab.agitation.blend_time:.3g} s"
+    )
+    out.append(
+        f"Plant rule: {study.plant.scaleup_rule.replace('_', ' ')}; "
+        f"{recipe.mode} at {to_celsius(recipe.T_process):.0f} °C; key reactant {iso.key}; "
+        f"full adiabatic rise {iso.dT_ad:.0f} K"
+    )
+    out.append("")
+
+    header = ["Failure mode", "Critical scale", *[format_volume(V) for V in plant_scales]]
+    rows = []
+    for mode in scan.modes:
+        rows.append(
+            [f"{mode.id} {mode.title}", _critical_text(scan.critical[mode.id], V_max),
+             *[scan.at(mode.id, V).verdict for V in plant_scales]]
+        )
+    out.append(_table(rows, header))
+    out.append("")
+
+    out.append(f"Why, at {format_volume(V_max)}:")
+    for mode in scan.modes:
+        out.append(f"  {mode.id}: {scan.at(mode.id, V_max).explanation}")
+
+    warnings: list[str] = []
+    for series in scan.results.values():
+        for r in series:
+            warnings.extend(r.warnings)
+    warnings = list(dict.fromkeys(warnings))
+    if warnings:
+        out.append("")
+        out.append("Warnings:")
+        out.extend(f"  ! {w}" for w in warnings)
+
+    if detail:
+        out.append("")
+        out.append("Per-scale detail:")
+        drows = []
+        for V in scan.volumes:
+            ctx = scan.contexts[V]
+            a = ctx.agitation
+            sel = ctx.selectivity()
+            drows.append([
+                format_volume(V), f"{ctx.geom.T:.3g}", f"{a.N * 60:.0f}", f"{a.Re:.3g}", f"{a.P_per_V:.3g}",
+                f"{a.tip_speed:.2f}", f"{a.blend_time:.3g}", f"{ctx.U:.0f}", f"{ctx.UA(V):.3g}",
+                f"{ctx.sim.dT_max:.1f}", f"{to_celsius(ctx.sim.MTSR):.0f}", f"{ctx.sim.X_ac_max:.2f}",
+                "-" if sel is None else f"{sel:.3f}",
+            ])
+        out.append(_table(drows, [
+            "V", "T [m]", "rpm", "Re", "P/V [W/m³]", "tip [m/s]", "blend [s]", "U [W/m²K]",
+            "UA [W/K]", "overheat [K]", "MTSR [°C]", "X_ac,max", "selectivity",
+        ]))
+    return "\n".join(out)
