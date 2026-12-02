@@ -301,10 +301,20 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 |---|---|---|---|
 | **v0.1** | 3–5 | Schema, geometry, power/blend/heat correlations, batch+semibatch ODE, F1, F2, F3, F8, deterministic scan, CLI text output | Methods §2–3 |
 | **v0.2** | 6–7 | Meso/micromixing (F4, F5) + competitive-consecutive kinetics; Bourne / Villermaux–Dushman cases | **RQ1** |
-| **v0.3** | 8–9 | Monte Carlo, P(fail) curves, V_crit distribution, Sobol | **RQ3** |
+| **v0.3** ✅ | 8–9 | Monte Carlo, P(fail) curves, V_crit distribution, Sobol | **RQ3** |
 | **v0.4** | 10–11 | T2 MCMT case, Bechamp case, HTML report | **RQ2, RQ4** |
 | **v0.5** | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
 | **v1.0** | 14–16 | Docs, correlation table, benchmark dataset release, Zenodo DOI | Submission + JOSS paper |
+
+> **v0.3 as built (2026-12-02):** `src/ullage/uncertainty.py`. Latin-hypercube sampling of every input
+> with a distribution plus three model-uncertainty factors (heat transfer, power number, blend time;
+> lognormal, median 1, project-default spreads documented in `schema.UncertaintySettings`). Samples run
+> in parallel processes on a 15-size grid; the critical scale per sample is interpolated in log V. Outputs:
+> P(fail) per size, critical-scale percentiles, and sensitivity by Spearman rank correlation plus a
+> bias-corrected first-order index S1 estimated from the same sample (given-data estimator). Full Saltelli
+> Sobol indices (total-order) remain a possible extension. CLI: `ullage run … --mc N`; web: Uncertainty
+> page. The deterministic scan was also made ~1.75× faster per vessel (vectorised post-processing,
+> adaptive step size) with unchanged results. The Streamlit UI from v0.5 was built early.
 
 ---
 

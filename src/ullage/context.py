@@ -47,10 +47,11 @@ class Agitation:
 def _agitation(N: float, geom: Geometry, design: VesselDesign, study: Study, note: str = "") -> Agitation:
     p = study.recipe.properties
     imp = design.impeller
+    u = study.uncertainty  # model-uncertainty factors (median 1; sampled in Monte Carlo runs)
     Re = reynolds(p.rho, N, geom.D, p.mu)
-    Np = power_number(Re, imp.type, imp.Np)
+    Np = power_number(Re, imp.type, imp.Np) * u.power_number_factor.nominal
     P = power(Np, p.rho, N, geom.D)
-    theta = blend_time(N, Np, Re, geom.D, geom.T, geom.H_over_T)
+    theta = blend_time(N, Np, Re, geom.D, geom.T, geom.H_over_T) * u.blend_time_factor.nominal
     return Agitation(N, Re, Np, P, P / geom.V_working, math.pi * geom.D * N, theta, note)
 
 
@@ -81,7 +82,7 @@ class ScaleContext:
             jacket = self.design.jacket
             self.h_inside = inside_film_coefficient(
                 self.agitation.Re, Pr, props.k, self.geom.T, self.design.impeller.type, self.design.impeller.C_h
-            )
+            ) * study.uncertainty.heat_transfer_factor.nominal
             self.U = overall_U(
                 self.h_inside, jacket.h_jacket.nominal, jacket.wall_thickness, jacket.wall_k, jacket.fouling
             )

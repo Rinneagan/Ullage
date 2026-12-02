@@ -31,6 +31,7 @@ from ullage.schema import Recipe
 
 R_GAS = 8.314462618  # J/mol/K
 STALL_RATE_PER_HOUR = 1e-3  # below 0.1 % conversion per hour, the reaction is treated as stopped
+MIN_STEPS_PER_PHASE = 50  # solver takes at least this many steps per phase (it adapts below that)
 
 
 class KineticModel:
@@ -57,6 +58,12 @@ class KineticModel:
         """Reaction rates (mol/m³/s) for concentrations C (mol/m³)."""
         C_pos = np.maximum(C, 0.0)
         return self.rate_constants(T) * np.prod(C_pos**self.order, axis=1)
+
+    def rates_many(self, C: np.ndarray, T: np.ndarray) -> np.ndarray:
+        """Rates for many states at once: C shape (species, n), T shape (n,) -> (reactions, n)."""
+        C_pos = np.maximum(C, 0.0)
+        k = self.k_ref[:, None] * np.exp(-self.Ea[:, None] / R_GAS * (1.0 / T[None, :] - 1.0 / self.T_ref[:, None]))
+        return k * np.prod(C_pos[None, :, :] ** self.order[:, :, None], axis=1)
 
 
 def key_species(recipe: Recipe, model: KineticModel) -> str:
@@ -277,7 +284,7 @@ def simulate(
     if feed:
         sol = solve_ivp(
             rhs, (0.0, t_dose), y, method="LSODA", args=(True,), rtol=1e-7, atol=atol,
-            t_eval=np.linspace(0.0, t_dose, 401), max_step=t_dose / 200.0,
+            t_eval=np.linspace(0.0, t_dose, 401), max_step=t_dose / MIN_STEPS_PER_PHASE,
         )
         if not sol.success:
             raise RuntimeError(f"Reactor simulation failed during dosing: {sol.message}")
@@ -297,7 +304,7 @@ def simulate(
         t_max = t0 + recipe.hold_time
         sol = solve_ivp(
             rhs, (t0, t_max), y, method="LSODA", args=(False,), rtol=1e-7, atol=atol,
-            events=(complete, stalled), dense_output=True, max_step=(t_max - t0) / 200.0,
+            events=(complete, stalled), dense_output=True, max_step=(t_max - t0) / MIN_STEPS_PER_PHASE,
         )
         if not sol.success:
             raise RuntimeError(f"Reactor simulation failed after dosing: {sol.message}")
@@ -330,26 +337,24 @@ def simulate(
     dH_main = main.dH.nominal
     n_key_total = n0[k] + F_feed[k] * t_dose
 
-    Q_rx = np.empty_like(t)
-    Q_cool = np.empty_like(t)
+    # Post-processing, vectorised over all output times.
+    C = n / V
+    r = model.rates_many(C, T)  # (reactions, time)
+    Q_rx = V * ((-model.dH) @ r)
+    Q_sens = np.where(dosing_t, p.rho * p.cp * Q_feed * (T_feed - T), 0.0)
     Q_evap = np.zeros_like(t)
-    T_j = np.empty_like(t)
+    if mode == "isothermal":
+        Q_cool, T_j = Q_rx + Q_sens, np.full_like(t, np.nan)
+    else:
+        ua = np.array([UA(v) for v in V])
+        T_j = np.clip(T - (Q_rx + Q_sens) / ua - gain * (T - T_p), T_jacket_min, T_j_max)
+        Q_cool = ua * (T - T_j)
+        if T_boil is not None:
+            Q_evap = np.where(T >= T_boil - 1e-3, np.maximum(Q_rx + Q_sens - Q_cool, 0.0), 0.0)
+    rate_key = np.maximum(-model.nu[:, k], 0.0) @ r
+    valid = (C[k] > 1e-9 * (n_key_total / V_final)) & (rate_key > 0)
     tau = np.full_like(t, np.inf)
-    consuming = np.maximum(-model.nu[:, k], 0.0)
-    for i in range(t.size):
-        C = n[:, i] / V[i]
-        r = model.rates(C, T[i])
-        Q_rx[i] = V[i] * float(np.dot(-model.dH, r))
-        Q_sens = p.rho * p.cp * Q_feed * (T_feed - T[i]) if dosing_t[i] else 0.0
-        if mode == "isothermal":
-            Q_cool[i], T_j[i] = Q_rx[i] + Q_sens, np.nan
-        else:
-            T_j[i], Q_cool[i] = jacket(T[i], V[i], Q_rx[i], Q_sens)
-            if T_boil is not None and T[i] >= T_boil - 1e-3:
-                Q_evap[i] = max(Q_rx[i] + Q_sens - Q_cool[i], 0.0)
-        rate_key = float(np.dot(consuming, r))
-        if C[k] > 1e-9 * (n_key_total / V_final) and rate_key > 0:
-            tau[i] = C[k] / rate_key
+    tau[valid] = C[k, valid] / rate_key[valid]
 
     X_ac = np.maximum(n[k], 0.0) / n_key_total
     heat_potential = np.maximum(n[k], 0.0) / nu_key * max(-dH_main, 0.0)  # J

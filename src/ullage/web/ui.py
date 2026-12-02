@@ -28,6 +28,7 @@ from ullage.web.model import (
     to_inline_yaml,
     worst_verdict,
 )
+from ullage.uncertainty import MonteCarloResult, run_monte_carlo, uncertain_inputs
 from ullage.web.notation import EQUATIONS, explain
 from ullage.web.vessel import vessel_html
 
@@ -257,7 +258,7 @@ def page_start() -> None:
         st.subheader("Where to find what", anchor=False)
         for page, question, what in guide.WHERE_TO_FIND:
             key = {"Overview": "overview", "Reactor simulator": "simulator", "Scale-up charts": "scaleup",
-                   "Thermal safety": "thermal", "Data & sources": "data"}[page]
+                   "Thermal safety": "thermal", "Uncertainty": "uncertainty", "Data & sources": "data"}[page]
             with st.container(border=True):
                 c1, c2 = st.columns([3, 2], vertical_alignment="center")
                 c1.markdown(f"**{question}**  \n<span class='ul-muted'>{what}</span>", unsafe_allow_html=True)
@@ -300,6 +301,10 @@ def page_overview() -> None:
             st.markdown(f"**{mode.id} · {mode.title}**")
             st.metric("First fails at", value, help=f"Critical scale: {critical_text(scan, mode.id)}")
             verdict_badge(scan.at(mode.id, V_max).verdict, f" at {format_volume(V_max)}")
+            mc = current_mc()
+            if mc is not None and mode.id in mc.mode_ids:
+                lo, _, hi = mc.critical_quantiles(mode.id)
+                st.caption(f"Uncertainty: 90 % range {_crit(lo)} – {_crit(hi)} ({mc.n} samples)")
 
     with st.container(border=True):
         st.plotly_chart(charts.verdict_map(scan), use_container_width=True, theme="streamlit")
@@ -472,12 +477,120 @@ def page_data() -> None:
         st.code(st.session_state.get("study_text", ""), language="yaml")
 
 
+SECONDS_PER_SAMPLE = 0.45  # measured on a 4-core laptop with parallel workers; used only for the time hint
+
+
+def _crit(v: float) -> str:
+    return "lab" if v == 0 else ("none" if v == float("inf") else format_volume(v))
+
+
+def current_mc() -> MonteCarloResult | None:
+    """The stored Monte Carlo result, if it belongs to the study currently loaded."""
+    stored = st.session_state.get("mc")
+    if stored and stored["study_text"] == st.session_state.get("study_text"):
+        return stored["result"]
+    return None
+
+
+def _dist_text(u) -> str:
+    p = u.params
+    return {
+        "normal": lambda: f"normal: mean {p['mean']:.4g}, sd {p['sd']:.3g}",
+        "lognormal": lambda: f"lognormal: median {p['median']:.4g}, ×/÷ {p['gsd']:.3g} (1 sd)",
+        "uniform": lambda: f"uniform: {p['low']:.4g} to {p['high']:.4g}",
+        "triangular": lambda: f"triangular: {p['low']:.4g}, {p['mode']:.4g}, {p['high']:.4g}",
+    }[u.dist]()
+
+
+def page_uncertainty() -> None:
+    page_header("Uncertainty", "How sure are these answers? Monte Carlo over every uncertain input", "uncertainty")
+    scan = require_scan()
+    if scan is None:
+        return
+    study = scan.study
+    inputs = uncertain_inputs(study)
+
+    left, right = st.columns([3, 2], gap="medium")
+    with left.container(border=True):
+        st.markdown("**Uncertain inputs in this study**")
+        lines = ["| Input | Distribution (SI units) |", "|---|---|"]
+        lines += [f"| {inp.label} | {_dist_text(inp.value)} |" for inp in inputs]
+        st.markdown("\n".join(lines))
+        st.caption("Add uncertainty to any input in the study file, e.g. "
+                   "`Ea: {dist: normal, mean: 60 kJ/mol, sd: 5 kJ/mol}`. The three correlation factors are "
+                   "project defaults from the verification log; change them under `uncertainty:`.")
+    with right.container(border=True):
+        st.markdown("**Run the analysis**")
+        n = st.select_slider("Samples", options=[50, 100, 200, 300, 500], value=100,
+                             help="More samples give smoother results but take longer.")
+        seed = st.number_input("Random seed", value=int(study.uncertainty.seed), step=1,
+                               help="Same seed and inputs give the same results.")
+        st.caption(f"Takes roughly {n * SECONDS_PER_SAMPLE / 60:.1f} min on a 4-core laptop "
+                   "(the samples run in parallel).")
+        run = st.button("Run uncertainty analysis", type="primary", icon=":material/casino:",
+                        use_container_width=True)
+
+    if run:
+        bar = st.progress(0.0, text="Starting worker processes…")
+
+        def progress(done: int, total: int) -> None:
+            bar.progress(done / total, text=f"Sample {done} of {total}")
+
+        try:
+            result = run_monte_carlo(study, samples=n, seed=int(seed), progress=progress)
+        except RuntimeError as exc:
+            bar.empty()
+            st.error(f"The Monte Carlo run failed: {exc}")
+            return
+        bar.empty()
+        st.session_state.mc = {"study_text": st.session_state.study_text, "n": n, "seed": int(seed),
+                               "result": result}
+
+    mc = current_mc()
+    if mc is None:
+        st.info("Press **Run uncertainty analysis** to see ranges instead of single numbers.",
+                icon=":material/casino:")
+        return
+    stored = st.session_state.mc
+    if (stored["n"], stored["seed"]) != (n, int(seed)):
+        st.caption(f"Showing the last run: {stored['n']} samples, seed {stored['seed']}. Press Run to update.")
+
+    cols = st.columns(len(mc.mode_ids))
+    for col, m in zip(cols, mc.mode_ids):
+        lo, med, hi = mc.critical_quantiles(m)
+        with col.container(border=True):
+            st.markdown(f"**{m} · {mc.mode_titles[m]}**")
+            st.metric("First fails at (median)", _crit(med))
+            st.caption(f"90 % range: {_crit(lo)} – {_crit(hi)}")
+            p = mc.p_ever_fails(m)
+            color = "red" if p >= 0.5 else ("orange" if p > 0.05 else "green")
+            st.badge(f"P(fails by {format_volume(max(study.plant.scales))}) = {p:.0%}", color=color)
+
+    with st.container(border=True):
+        st.plotly_chart(charts.critical_range_chart(mc), use_container_width=True, theme="streamlit")
+    with st.container(border=True):
+        st.plotly_chart(charts.p_fail_chart(mc), use_container_width=True, theme="streamlit")
+    with st.container(border=True):
+        st.markdown("**What drives each result**")
+        pick = st.segmented_control("Failure mode", mc.mode_ids, default=mc.mode_ids[0], key="sens_mode",
+                                    format_func=lambda m: f"{m} {mc.mode_titles[m]}") or mc.mode_ids[0]
+        st.plotly_chart(charts.sensitivity_chart(mc, pick), use_container_width=True, theme="streamlit")
+        st.caption("$S_1$: share of the spread in the result explained by that input alone (first-order "
+                   "sensitivity index). $\\rho$: rank correlation; green = raising the input raises the result, "
+                   "red = lowers it.")
+    if mc.failed_samples:
+        with st.expander(f"{len(mc.failed_samples)} sample(s) could not be simulated and were left out"):
+            for f in mc.failed_samples:
+                st.markdown(f"- {f}")
+
+
 PAGE_FUNCS: dict[str, tuple[Callable[[], None], str, str]] = {
     "guide": (page_start, "Start here", ":material/explore:"),
     "overview": (page_overview, "Overview", ":material/dashboard:"),
     "simulator": (page_simulator, "Reactor simulator", ":material/play_circle:"),
     "scaleup": (page_scaleup, "Scale-up charts", ":material/show_chart:"),
     "thermal": (page_thermal, "Thermal safety", ":material/local_fire_department:"),
+    "uncertainty": (page_uncertainty, "Uncertainty", ":material/casino:"),
     "data": (page_data, "Data & sources", ":material/table_chart:"),
 }
 PAGES: dict[str, st.Page] = {}

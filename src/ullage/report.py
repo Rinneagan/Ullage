@@ -20,6 +20,44 @@ def _table(rows: list[list[str]], header: list[str]) -> str:
     return "\n".join([fmt(header), fmt(["-" * w for w in widths]), *map(fmt, rows)])
 
 
+def _crit_volume(v: float) -> str:
+    if v == 0:
+        return "lab"
+    if v == float("inf"):
+        return "none"
+    return format_volume(v)
+
+
+def mc_report(mc) -> str:
+    """Plain-text summary of a Monte Carlo run (``ullage.uncertainty.MonteCarloResult``)."""
+    study = mc.study
+    plant = sorted(study.plant.scales)
+    out = [
+        f"Monte Carlo: {mc.n} samples, {len(mc.inputs)} uncertain inputs "
+        f"(seed {study.uncertainty.seed}, Latin hypercube)",
+        "Uncertain inputs: " + ", ".join(i.label for i in mc.inputs),
+        "",
+    ]
+    header = ["Failure mode", "Critical scale: median [5-95 %]", *[f"P(fail) {format_volume(V)}" for V in plant]]
+    rows = []
+    for m in mc.mode_ids:
+        lo, med, hi = mc.critical_quantiles(m)
+        rows.append([f"{m} {mc.mode_titles[m]}", f"{_crit_volume(med)} [{_crit_volume(lo)} - {_crit_volume(hi)}]",
+                     *[f"{mc.p_fail_at(m, V):.0%}" for V in plant]])
+    out.append(_table(rows, header))
+    out.append("")
+    out.append("What drives each result (S1 = share of the spread explained, rho = rank correlation):")
+    for m in mc.mode_ids:
+        target, sens = mc.sensitivity(m)
+        top = [s for s in sens if s.s1 >= 0.05][:3] or sens[:1]
+        drivers = "; ".join(f"{s.label} S1 {s.s1:.2f}, rho {s.spearman:+.2f}" for s in top)
+        out.append(f"  {m} ({target}): {drivers}")
+    if mc.failed_samples:
+        out.append("")
+        out.append(f"! {len(mc.failed_samples)} sample(s) could not be simulated and were left out.")
+    return "\n".join(out)
+
+
 def text_report(scan: ScanResult, detail: bool = False) -> str:
     study = scan.study
     recipe = study.recipe

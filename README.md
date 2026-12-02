@@ -47,6 +47,19 @@ page walk you through a first run; every page has a **Page guide** button. Pages
 
 Use the toolbar at the top: **Study** (example or your own file), **Process**, **Chemistry**, **Equipment**, then **Run screen**; **Save** downloads the edited study.
 
+### Uncertainty (Monte Carlo)
+
+```powershell
+.venv\Scripts\ullage run cases\example_semibatch\study.yaml --mc 200
+```
+
+Samples every uncertain input (any value written as a distribution, plus model uncertainty on the
+heat-transfer, power-number and blend-time correlations) by Latin hypercube and repeats the screen for
+each sample. Reports each critical scale as a median with a 5–95 % range, the probability of failure at
+each plant vessel, and which inputs drive each result (first-order sensitivity index $S_1$ and rank
+correlation). In the web interface, use the **Uncertainty** page. 100 samples take roughly 45 s on a
+4-core laptop; the samples run in parallel.
+
 Other commands:
 
 ```powershell

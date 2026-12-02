@@ -53,6 +53,14 @@ def test_vessel_html_embeds_data(scan):
     assert 'data-theme="light"' in vessel_html(animation_frames(scan.contexts[1.0]), theme="light")
 
 
+def test_uncertainty_charts_build(scan):
+    from ullage.uncertainty import run_monte_carlo
+
+    mc = run_monte_carlo(scan.study, samples=10, seed=1, workers=1)
+    for fig in (charts.p_fail_chart(mc), charts.critical_range_chart(mc), charts.sensitivity_chart(mc, "F1")):
+        assert len(fig.data) > 0
+
+
 def test_every_chart_builds(scan):
     figs = [charts.verdict_map(scan), charts.heat_chart(scan), charts.mixing_chart(scan),
             charts.safety_chart(scan), charts.accumulation_chart(scan), charts.process_chart(scan),
@@ -91,7 +99,7 @@ def test_app_entry_runs_and_shows_guide():
     assert any("Start here" in h.value for h in at.header)
 
 
-@pytest.mark.parametrize("key", ["guide", "overview", "simulator", "scaleup", "thermal", "data"])
+@pytest.mark.parametrize("key", ["guide", "overview", "simulator", "scaleup", "thermal", "uncertainty", "data"])
 def test_every_page_renders(key):
     at = _run_page(key)
     assert not at.exception, at.exception

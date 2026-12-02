@@ -23,11 +23,13 @@ def _utf8_stdout() -> None:
 def run(
     study_file: Path = typer.Argument(..., exists=True, dir_okay=False, help="Study file (YAML)."),
     detail: bool = typer.Option(False, "--detail", help="Also print a per-scale table."),
+    mc: int = typer.Option(0, "--mc", help="Monte Carlo samples (0 = off). Try 200.", min=0),
+    seed: int | None = typer.Option(None, "--seed", help="Random seed for the Monte Carlo sample."),
 ) -> None:
     """Screen a study across scales and print the verdicts."""
     _utf8_stdout()
     from ullage.engine import run_study
-    from ullage.report import text_report
+    from ullage.report import mc_report, text_report
     from ullage.schema import Study
 
     try:
@@ -36,6 +38,15 @@ def run(
         typer.echo(f"Problem in {study_file}:\n{exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo(text_report(run_study(study), detail=detail))
+    if mc:
+        from ullage.uncertainty import run_monte_carlo
+
+        def progress(done: int, total: int) -> None:
+            if done == total or done % max(1, total // 20) == 0:
+                typer.echo(f"\r  Monte Carlo: {done}/{total} samples", nl=done == total, err=True)
+
+        typer.echo("")
+        typer.echo(mc_report(run_monte_carlo(study, samples=mc, seed=seed, progress=progress)))
 
 
 @app.command()

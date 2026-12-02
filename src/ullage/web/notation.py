@@ -157,4 +157,23 @@ EQUATIONS: list[tuple[str, str, str, str, str]] = [
      r"\end{aligned}",
      "All with the process temperature lowest.",
      "Stoessel (2020) Fig. 3.7, §3.3.2"),
+    ("Uncertainty", "Model-uncertainty factors",
+     r"h_i = f_h\,h_i^\mathrm{corr}, \qquad N_p = f_{N_p}\,N_p^\mathrm{corr}, \qquad \theta_{95} = f_\theta\,\theta_{95}^\mathrm{corr},"
+     r"\qquad \ln f \sim \mathcal{N}\!\left(0,\ (\ln \sigma_g)^2\right)",
+     r"Lognormal factors with median 1 (so the normal run is unchanged). Default geometric sd $\sigma_g$: "
+     r"1.35 ($f_h$), 1.08 ($f_{N_p}$), 1.10 ($f_\theta$).",
+     "Project defaults from the verification log (spread of published correlations)"),
+    ("Uncertainty", "Probability of failure",
+     r"P(\text{fail} \mid V) = \dfrac{1}{N}\sum_{k=1}^{N} \mathbf{1}\!\left[\text{margin}_k(V) < 0\right]",
+     r"$N$ Latin-hypercube samples of all uncertain inputs.",
+     "Standard Monte Carlo estimator"),
+    ("Uncertainty", "Critical scale of a sample",
+     r"\log V_\mathrm{crit} = \log V_{i-1} + \left(\log V_i - \log V_{i-1}\right)\dfrac{m_{i-1}}{m_{i-1} - m_i}",
+     r"Linear interpolation of the margin $m$ in $\log V$ between the last passing and first failing vessel size.",
+     "Ullage method"),
+    ("Uncertainty", "First-order sensitivity index",
+     r"S_1^{(i)} = \dfrac{\operatorname{Var}\!\left(E[Y \mid X_i]\right)}{\operatorname{Var}(Y)}",
+     r"Estimated from the same sample by sorting on $X_i$ into $B$ bins; the small-sample bias "
+     r"$\approx \dfrac{B-1}{N-1}$ is subtracted.",
+     "Saltelli et al., Global Sensitivity Analysis (2008), ch. 1; given-data estimator"),
 ]

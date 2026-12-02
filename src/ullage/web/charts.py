@@ -222,3 +222,71 @@ def batch_chart(ctx: ScaleContext) -> go.Figure:
     fig.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.08, xanchor="left", x=0),
                       margin=dict(l=10, r=10, t=60, b=10))
     return fig
+
+
+# --------------------------------------------------------------------------- #
+# Monte Carlo uncertainty
+# --------------------------------------------------------------------------- #
+
+MODE_COLORS = {"F1": FAIL, "F2": LINE3, "F3": LINE, "F8": WARN}
+
+
+def p_fail_chart(mc) -> go.Figure:
+    """Probability of FAIL against vessel size, one line per failure mode."""
+    fig = go.Figure()
+    for m in mc.mode_ids:
+        fig.add_trace(go.Scatter(x=mc.volumes, y=mc.p_fail(m), name=f"{m} {mc.mode_titles[m]}",
+                                 mode="lines+markers", line=dict(color=MODE_COLORS.get(m, INK), width=3),
+                                 hovertemplate="%{y:.0%}"))
+    for V in mc.study.plant.scales:
+        fig.add_vline(x=V, line_color="rgba(120,130,140,0.35)", line_width=1)
+    ticks = sorted({mc.study.lab.V_working, *mc.study.plant.scales})
+    fig.update_xaxes(type="log", title_text="Working volume", tickvals=ticks, ticktext=[format_volume(v) for v in ticks])
+    fig.update_yaxes(title_text="P(fail)", tickformat=".0%", range=[-0.03, 1.03])
+    return _layout(fig, f"Probability of failure vs. vessel size ({mc.n} samples)", height=400)
+
+
+def critical_range_chart(mc) -> go.Figure:
+    """Median critical scale with its 5-95 % range, per failure mode (log axis)."""
+    V_lab, V_max = mc.study.lab.V_working, max(mc.study.plant.scales)
+    lo_cap, hi_cap = V_lab / 1.5, V_max * 2.0
+    clip = lambda v: lo_cap if v == 0 else (hi_cap if v == float("inf") else v)  # noqa: E731
+    fig = go.Figure()
+    labels = [f"{m} {mc.mode_titles[m]}" for m in mc.mode_ids]
+    for m, label in zip(mc.mode_ids, labels):
+        lo, med, hi = mc.critical_quantiles(m)
+        color = MODE_COLORS.get(m, INK)
+        text = ("no failure up to " + format_volume(V_max)) if med == float("inf") else (
+            "fails at lab" if med == 0 else f"{format_volume(med)} [{format_volume(clip(lo))} – {format_volume(clip(hi))}]")
+        fig.add_trace(go.Scatter(x=[clip(lo), clip(hi)], y=[label, label], mode="lines",
+                                 line=dict(color=color, width=10), opacity=0.35, showlegend=False, hoverinfo="skip"))
+        position = "middle left" if med == float("inf") else ("middle right" if med == 0 else "top center")
+        fig.add_trace(go.Scatter(x=[clip(med)], y=[label], mode="markers+text", text=[text], textposition=position,
+                                 marker=dict(color=color, size=14, symbol="diamond"), showlegend=False,
+                                 hovertemplate=text + "<extra></extra>"))
+    for V in mc.study.plant.scales:
+        fig.add_vline(x=V, line_color="rgba(120,130,140,0.35)", line_width=1)
+    fig.add_vrect(x0=V_max, x1=hi_cap, fillcolor="rgba(46,157,91,0.08)", line_width=0,
+                  annotation_text="no failure", annotation_position="top left")
+    ticks = sorted({V_lab, *mc.study.plant.scales})
+    fig.update_xaxes(type="log", title_text="Critical scale (median ◆, 5–95 % bar)", tickvals=ticks,
+                     ticktext=[format_volume(v) for v in ticks], range=[math.log10(lo_cap), math.log10(hi_cap)])
+    fig.update_yaxes(autorange="reversed")
+    fig.update_layout(hovermode="closest")
+    return _layout(fig, "Critical scale with uncertainty", height=120 + 70 * len(mc.mode_ids))
+
+
+def sensitivity_chart(mc, mode_id: str) -> go.Figure:
+    """Share of the spread explained by each input (S1), coloured by direction of effect."""
+    target, sens = mc.sensitivity(mode_id)
+    sens = sorted(sens, key=lambda s: s.s1)
+    colors = [OK if s.spearman >= 0 else FAIL for s in sens]
+    fig = go.Figure(go.Bar(
+        x=[s.s1 for s in sens], y=[s.label for s in sens], orientation="h", marker_color=colors,
+        text=[f"S<sub>1</sub> {s.s1:.2f} · ρ {s.spearman:+.2f}" for s in sens], textposition="outside",
+        hovertemplate="%{y}: %{text}<extra></extra>",
+    ))
+    fig.update_xaxes(title_text="S<sub>1</sub> = share of the spread explained", range=[0, 1.15], tickformat=".0%")
+    fig.update_layout(hovermode="closest")
+    return _layout(fig, f"{mode_id} {mc.mode_titles[mode_id]}: what drives the {target}",
+                   height=120 + 45 * len(sens))

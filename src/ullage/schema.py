@@ -260,6 +260,29 @@ class Criteria(_Model):
     controller_gain: float = Field(default=5.0, gt=0)
 
 
+def _factor(gsd: float) -> Uncertain:
+    return Uncertain(nominal=1.0, dist="lognormal", params={"median": 1.0, "gsd": gsd})
+
+
+class UncertaintySettings(_Model):
+    """Monte Carlo settings and model (correlation) uncertainty.
+
+    The three factors multiply the library correlations. Their median is 1, so a normal
+    (deterministic) run is unchanged. Default spreads are project defaults based on the
+    verification log (docs/verification.md):
+      * heat transfer: published jacket constants differ up to ~3x  -> gsd 1.35 (95 %: x/÷ 1.8)
+      * power number: turbulent values 5.0-5.5 for a Rushton turbine -> gsd 1.08 (95 %: x/÷ 1.16)
+      * blend time: Grenville fit reported within ~10 %            -> gsd 1.10 (95 %: x/÷ 1.2)
+    """
+
+    samples: int = Field(default=200, ge=10, le=5000)
+    seed: int = 1
+    n_points: int = Field(default=15, ge=5, le=60, description="Vessel sizes per sample")
+    heat_transfer_factor: _uncertain("dimensionless") = _factor(1.35)
+    power_number_factor: _uncertain("dimensionless") = _factor(1.08)
+    blend_time_factor: _uncertain("dimensionless") = _factor(1.10)
+
+
 class Study(_Model):
     name: str = "study"
     description: str = ""
@@ -267,6 +290,7 @@ class Study(_Model):
     lab: Lab
     plant: Plant
     criteria: Criteria = Criteria()
+    uncertainty: UncertaintySettings = UncertaintySettings()
     n_points: int = Field(default=25, ge=3, le=200)
 
     @model_validator(mode="after")

@@ -24,6 +24,7 @@ WHERE_TO_FIND = [
     ("Reactor simulator", "What actually happens inside the reactor during the batch?", "Animated vessel, live gauges, temperature and heat charts"),
     ("Scale-up charts", "Why does it fail, and how close is it to failing?", "Each check plotted against vessel size, critical scale marked"),
     ("Thermal safety", "If cooling fails, could the batch run away?", "Stoessel temperature ladder and class per vessel"),
+    ("Uncertainty", "How sure are these answers, and what matters most?", "Ranges for each critical scale, probability of failure, sensitivity"),
     ("Data & sources", "Where do the numbers come from, and can I export them?", "Per-scale table (CSV), correlation status, study file"),
 ]
 
@@ -63,6 +64,13 @@ GLOSSARY = [
     ("Selectivity", "Share of the converted reactant that became the wanted product: "
      "$S = \\dfrac{\\text{product formed}}{\\text{key reactant converted}}$ (stoichiometry-corrected)."),
     ("Study file", "A YAML file describing the recipe, lab vessel and plant scales. The example is a good template."),
+    ("Monte Carlo", "Running the screen many times, each with every uncertain input drawn from its range, to see how "
+     "much the answers can move. Ullage uses Latin-hypercube sampling, which covers each range evenly."),
+    ("$P(\\text{fail})$", "Probability of failure at a vessel size: the fraction of Monte Carlo samples that fail "
+     "there, $P(\\text{fail}) = \\dfrac{\\text{failing samples}}{N}$."),
+    ("$S_1$ sensitivity index", "Share of the spread in a result explained by one input alone, "
+     "$S_1 = \\dfrac{\\operatorname{Var}\\left(E[Y \\mid X_i]\\right)}{\\operatorname{Var}(Y)}$. Near 1: that input "
+     "decides the answer; near 0: it hardly matters."),
 ]
 
 GOOD_TO_KNOW = [
@@ -105,6 +113,17 @@ PAGE_HELP = {
         "$\\mathrm{MTSR} < \\mathrm{MTT}$ and $\\mathrm{MTSR} \\ll T_{D24}$.\n\n"
         "Classes 1–2 are low risk; class 3 relies on boiling or venting as a barrier; classes 4–5 can trigger a "
         "decomposition."
+    ),
+    "uncertainty": (
+        "**Inputs:** every input with a distribution in the study file, plus model uncertainty on the "
+        "heat-transfer, power-number and blend-time correlations.\n\n"
+        "**Run:** choose the number of samples and press *Run uncertainty analysis*. Each sample draws every "
+        "uncertain input from its range and repeats the whole scale-up screen.\n\n"
+        "**Cards and range chart:** the median critical scale (◆) and the range that contains 90 % of samples "
+        "(bar). A wide bar means the answer is uncertain.\n\n"
+        "**Probability chart:** $P(\\text{fail})$ at each vessel size.\n\n"
+        "**What drives each result:** $S_1$ shows how much of the spread each input explains; measure or "
+        "pin down the inputs with the largest bars first."
     ),
     "data": (
         "**Table:** every scanned vessel size with the main numbers; download it as CSV for your own analysis.\n\n"
