@@ -45,7 +45,7 @@ page walk you through a first run; every page has a **Page guide** button. Pages
 - **Thermal safety:** the Stoessel temperature ladder across scales
 - **Data & sources:** per-scale table (CSV download), correlation verification status, study file
 
-Edit key inputs in the sidebar (units allowed) or upload your own study file.
+Use the toolbar at the top: **Study** (example or your own file), **Process**, **Chemistry**, **Equipment**, then **Run screen**; **Save** downloads the edited study.
 
 Other commands:
 

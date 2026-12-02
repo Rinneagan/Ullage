@@ -10,8 +10,8 @@ WHAT_IT_DOES = (
 )
 
 STEPS = [
-    ("Choose a study", "In the sidebar, keep the **Example** or upload your own study file (YAML).", "guide"),
-    ("Adjust and run", "Open the sidebar groups (Process, Chemistry, Equipment), change any value (units are "
+    ("Choose a study", "Click **Study** in the toolbar at the top. Keep the example or open your own study file (YAML).", "guide"),
+    ("Adjust and run", "Click **Process**, **Chemistry** or **Equipment** in the toolbar, change any value (units are "
      "fine, e.g. `2 h`, `-10 °C`) and press **Run screen**.", "guide"),
     ("Read the overview", "Each card shows the **critical scale**, the smallest vessel where that problem first "
      "appears. The colour map shows every size at a glance.", "overview"),
@@ -96,8 +96,8 @@ PAGE_HELP = {
 
 WELCOME = (
     "Ullage checks what goes wrong when a lab reaction is **scaled up**, and at what vessel size.\n\n"
-    "- **Sidebar (left):** choose a study and change its inputs\n"
-    "- **Top bar:** move between pages\n"
+    "- **Page tabs (very top):** move between pages\n"
+    "- **Toolbar (below the tabs):** **Study**, **Process**, **Chemistry**, **Equipment**, then **Run screen**\n"
     "- **Page guide:** every page has a *Page guide* button (top right) explaining what you see\n\n"
     "New here? The **Start here** page walks you through your first run in four steps."
 )

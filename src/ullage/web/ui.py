@@ -1,4 +1,4 @@
-"""Layout, sidebar and pages of the Ullage web interface."""
+"""Layout, toolbar and pages of the Ullage web interface."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ BADGE = {"OK": ("green", ":material/check_circle:"), "WARN": ("orange", ":materi
 RULES = ["constant_P_per_V", "constant_tip_speed", "constant_N", "constant_blend_time"]
 IMPELLERS = ["pitched_blade", "rushton", "hydrofoil", "retreat_curve"]
 
-# Sidebar groups: (group, icon, [(label, path in study file, help)])
+# Toolbar groups: (group, icon, [(label, path in study file, help)])
 GROUPS = [
     ("Process conditions", ":material/thermostat:", [
         ("Process temperature", ("recipe", "T_process"), "Temperature the batch is held at, e.g. 40 °C"),
@@ -59,7 +59,7 @@ GROUPS = [
 
 CSS = """
 <style>
-.block-container { padding-top: 1.2rem; max-width: 1400px; }
+.block-container { padding-top: 3.4rem; max-width: 1400px; }
 .ul-brand { display:flex; align-items:baseline; gap:.6rem; margin-bottom:.2rem; }
 .ul-brand b { font-size:1.15rem; letter-spacing:.02em; }
 .ul-step-num { display:inline-flex; width:1.7rem; height:1.7rem; border-radius:50%; align-items:center;
@@ -112,88 +112,116 @@ def study_strip(scan: ScanResult) -> None:
 def require_scan() -> ScanResult | None:
     scan = st.session_state.get("scan")
     if scan is None:
-        st.info("No results yet. Choose a study in the sidebar (or open **Start here** for a walkthrough).",
+        st.info("No results yet. Choose a study with **Study** in the toolbar (or open **Start here** for a walkthrough).",
                 icon=":material/arrow_back:")
     return scan
 
 
 # --------------------------------------------------------------------------- #
-# Sidebar
+# Toolbar
 # --------------------------------------------------------------------------- #
 
 
-def sidebar() -> str | None:
-    sb = st.sidebar
-    sb.markdown("<div class='ul-brand'><b>⚗️ Ullage</b><span class='ul-muted'>scale-up screening</span></div>",
-                unsafe_allow_html=True)
+def _group_fields(data: dict, edited: dict, group: str, fields: list, key_prefix: str) -> None:
+    """The inputs of one toolbar group (rendered inside its dropdown)."""
+    if group == "Process conditions" and has_path(data, ("recipe",)):
+        system = data["recipe"].get("system", "open")
+        edited["recipe"]["system"] = st.radio(
+            "Vessel type", ["open", "closed"], index=["open", "closed"].index(system), horizontal=True,
+            key=f"{key_prefix}system", help="open: boils and refluxes at MTT. closed: no cap, pressure rises.")
+    for label, path, hint in fields:
+        if not has_path(data, path):
+            continue
+        current = to_inline_yaml(get_path(data, path))
+        new = st.text_input(label, value=current, help=hint, key=f"{key_prefix}{'.'.join(map(str, path))}")
+        if new != current:
+            try:
+                set_path(edited, path, yaml.safe_load(new) if new.strip().startswith(("{", "[")) else new)
+            except yaml.YAMLError:
+                st.error(f"Could not read {label!r}")
+    if group == "Equipment and scale-up":
+        rule = data.get("plant", {}).get("scaleup_rule", "constant_P_per_V")
+        edited.setdefault("plant", {})["scaleup_rule"] = st.selectbox(
+            "Scale-up rule", RULES, index=RULES.index(rule), key=f"{key_prefix}rule",
+            format_func=lambda r: r.replace("_", " ").replace("P per V", "P/V"),
+            help="How agitator speed is chosen in bigger vessels")
+        if has_path(data, ("plant", "vessel", "impeller")):
+            imp = data["plant"]["vessel"]["impeller"]
+            edited["plant"]["vessel"]["impeller"]["type"] = st.selectbox(
+                "Plant impeller", IMPELLERS, index=IMPELLERS.index(imp.get("type", "pitched_blade")),
+                key=f"{key_prefix}impeller", format_func=lambda s: s.replace("_", " "))
+            c_h = st.text_input(
+                "Jacket heat-transfer constant C", value="" if imp.get("C_h") is None else str(imp["C_h"]),
+                key=f"{key_prefix}C_h", placeholder="blank = library value",
+                help="The most uncertain input: published values span about 0.35 to 1.0.")
+            if c_h.strip():
+                try:
+                    edited["plant"]["vessel"]["impeller"]["C_h"] = float(c_h)
+                except ValueError:
+                    st.error("C must be a number")
+            else:
+                edited["plant"]["vessel"]["impeller"].pop("C_h", None)
 
-    sb.subheader("1 · Study", anchor=False)
-    source = sb.segmented_control("Source", ["Example", "Upload"], default="Example", label_visibility="collapsed")
-    if source == "Upload":
-        up = sb.file_uploader("Study file (YAML)", type=["yaml", "yml"])
-        if up is None:
-            sb.caption("Upload a study file. The example (Data & sources page) is a good template.")
-            return None
-        base_text = up.getvalue().decode("utf-8")
-    else:
-        name = sb.selectbox("Example", list(EXAMPLES), format_func=lambda n: n.replace("_", " ").capitalize())
-        base_text = EXAMPLES[name].read_text(encoding="utf-8")
+
+def _summary(edited: dict, group: str) -> str:
+    """Short text shown on a toolbar button, e.g. 'semibatch · 40 °C · 2 h'."""
     try:
-        data = yaml.safe_load(base_text)
-    except yaml.YAMLError as exc:
-        sb.error(f"Could not read the study file: {exc}")
-        return None
+        if group == "Process conditions":
+            r = edited["recipe"]
+            parts = [str(r.get("T_process", ""))]
+            if r.get("feed"):
+                parts.append(f"dose {to_inline_yaml(r['feed'].get('dosing_time', ''))}")
+            return " · ".join(p for p in parts if p)
+        if group == "Equipment and scale-up":
+            scales = edited["plant"]["scales"]
+            return f"up to {scales[-1]}" if scales else ""
+    except (KeyError, TypeError, IndexError):
+        pass
+    return ""
 
-    sb.subheader("2 · Inputs", anchor=False)
-    edited = copy.deepcopy(data)
-    with sb.form("inputs", border=False):
-        st.caption("Units are fine: `2 h`, `-10 °C`, `5e-3 L/mol/s`.")
-        for group, icon, fields in GROUPS:
-            with st.expander(group, icon=icon, expanded=group == "Process conditions"):
-                if group == "Process conditions" and has_path(data, ("recipe",)):
-                    system = data["recipe"].get("system", "open")
-                    edited["recipe"]["system"] = st.radio(
-                        "Vessel type", ["open", "closed"], index=["open", "closed"].index(system), horizontal=True,
-                        help="open: boils and refluxes at MTT. closed: no cap, pressure rises.")
-                for label, path, hint in fields:
-                    if not has_path(data, path):
-                        continue
-                    current = to_inline_yaml(get_path(data, path))
-                    new = st.text_input(label, value=current, help=hint, key=f"q_{'.'.join(map(str, path))}")
-                    if new != current:
-                        try:
-                            set_path(edited, path, yaml.safe_load(new) if new.strip().startswith(("{", "[")) else new)
-                        except yaml.YAMLError:
-                            st.error(f"Could not read {label!r}")
-                if group == "Equipment and scale-up":
-                    rule = data.get("plant", {}).get("scaleup_rule", "constant_P_per_V")
-                    edited.setdefault("plant", {})["scaleup_rule"] = st.selectbox(
-                        "Scale-up rule", RULES, index=RULES.index(rule),
-                        format_func=lambda r: r.replace("_", " ").replace("P per V", "P/V"),
-                        help="How agitator speed is chosen in bigger vessels")
-                    if has_path(data, ("plant", "vessel", "impeller")):
-                        imp = data["plant"]["vessel"]["impeller"]
-                        edited["plant"]["vessel"]["impeller"]["type"] = st.selectbox(
-                            "Plant impeller", IMPELLERS, index=IMPELLERS.index(imp.get("type", "pitched_blade")),
-                            format_func=lambda s: s.replace("_", " "))
-                        c_h = st.text_input(
-                            "Jacket heat-transfer constant C", value="" if imp.get("C_h") is None else str(imp["C_h"]),
-                            placeholder="blank = library value",
-                            help="The most uncertain input: published values span about 0.35 to 1.0.")
-                        if c_h.strip():
-                            try:
-                                edited["plant"]["vessel"]["impeller"]["C_h"] = float(c_h)
-                            except ValueError:
-                                st.error("C must be a number")
-                        else:
-                            edited["plant"]["vessel"]["impeller"].pop("C_h", None)
-        st.form_submit_button("Run screen", type="primary", icon=":material/play_arrow:", use_container_width=True)
 
-    text = yaml.safe_dump(edited, sort_keys=False, allow_unicode=True)
-    sb.subheader("3 · Save", anchor=False)
-    sb.download_button("Download this study", text, file_name="study.yaml", mime="text/yaml",
-                       icon=":material/download:", use_container_width=True)
-    sb.caption(f"Ullage v{__version__} · screening tool, not yet validated")
+def toolbar() -> str | None:
+    """Ribbon-style toolbar across the top: study, input groups, run and save."""
+    with st.container(border=True):
+        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+            st.markdown("<div class='ul-brand'><b>⚗️ Ullage</b></div>", unsafe_allow_html=True)
+
+            with st.popover("Study", icon=":material/description:", help="Choose an example or open your own study file"):
+                st.markdown("**Study**")
+                name = st.selectbox("Example study", list(EXAMPLES),
+                                    format_func=lambda n: n.replace("_", " ").capitalize(), key="tb_example")
+                up = st.file_uploader("…or open your own study file (YAML)", type=["yaml", "yml"], key="tb_upload")
+                st.caption("The example is a good template: download it with **Save**, edit it, and open it here.")
+            if up is not None:
+                base_text, source_name = up.getvalue().decode("utf-8"), up.name
+            else:
+                base_text, source_name = EXAMPLES[name].read_text(encoding="utf-8"), name
+            try:
+                data = yaml.safe_load(base_text)
+            except yaml.YAMLError as exc:
+                st.error(f"Could not read the study file: {exc}")
+                return None
+
+            # Widget keys depend on the study, so switching study resets every field to its values.
+            key_prefix = f"q{abs(hash(base_text)) % 10**8}_"
+            edited = copy.deepcopy(data)
+            with st.form("inputs", border=False, enter_to_submit=True):
+                with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+                    for group, icon, fields in GROUPS:
+                        short = {"Process conditions": "Process", "Equipment and scale-up": "Equipment"}.get(group, group)
+                        with st.popover(short, icon=icon, help=group):
+                            st.markdown(f"**{group}**")
+                            st.caption("Units are fine: `2 h`, `-10 °C`, `5e-3 L/mol/s`.")
+                            _group_fields(data, edited, group, fields, key_prefix)
+                    st.form_submit_button("Run screen", type="primary", icon=":material/play_arrow:",
+                                          help="Apply your changes and re-run the screen")
+
+            text = yaml.safe_dump(edited, sort_keys=False, allow_unicode=True)
+            st.download_button("Save", text, file_name="study.yaml", mime="text/yaml",
+                               icon=":material/download:", help="Download this study (with your edits) as YAML")
+            summary = " · ".join(s for s in (_summary(edited, "Process conditions"),
+                                              _summary(edited, "Equipment and scale-up")) if s)
+            st.caption(f"{source_name.replace('_', ' ')}{' · ' + summary if summary else ''}")
     return text
 
 
@@ -244,6 +272,7 @@ def page_start() -> None:
     for i, (term, meaning) in enumerate(guide.GLOSSARY):
         with (g1 if i % 2 == 0 else g2).expander(term):
             st.markdown(meaning)
+    st.caption(f"Ullage v{__version__} · screening tool in development, not yet validated")
 
 
 def page_overview() -> None:
@@ -455,11 +484,11 @@ def _build_pages() -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Ullage", page_icon="⚗️", layout="wide")
+    st.set_page_config(page_title="Ullage", page_icon="⚗️", layout="wide", initial_sidebar_state="collapsed")
     st.markdown(CSS, unsafe_allow_html=True)
     _build_pages()
     nav = st.navigation(list(PAGES.values()), position="top")
-    _compute(sidebar())
+    _compute(toolbar())
     if not st.session_state.get("welcomed"):
         st.session_state.welcomed = True  # once per session, however the dialog is closed
         welcome()
@@ -470,5 +499,5 @@ def render_single_page(key: str) -> None:
     """Render one page without navigation (used by tests)."""
     st.markdown(CSS, unsafe_allow_html=True)
     _build_pages()
-    _compute(sidebar())
+    _compute(toolbar())
     PAGE_FUNCS[key][0]()

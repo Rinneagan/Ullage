@@ -107,6 +107,12 @@ def test_quick_edit_changes_result():
     assert first[0] == "No failure"  # F1: 6 h dosing removes the heat problem
 
 
+def test_inputs_live_in_toolbar_not_sidebar():
+    at = _run_page("overview")
+    assert len(at.sidebar.children) == 0
+    assert any(b.label == "Run screen" for b in at.button)
+
+
 def test_theme_config_sets_professional_font():
     import tomllib
 
