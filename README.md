@@ -29,6 +29,22 @@ py -3.12 -m venv .venv
 .venv\Scripts\ullage run cases\example_semibatch\study.yaml --detail
 ```
 
+### Web interface
+
+```powershell
+.venv\Scripts\python -m pip install -e ".[web]"
+.venv\Scripts\ullage web
+```
+
+Opens in your browser at http://localhost:8501. Pages:
+- **Overview:** critical scale per failure mode and a colour map of verdicts from lab to plant
+- **Reactor simulator:** an animated, to-scale drawing of the reactor at any scale (impeller, jacket, liquid level and temperature, feed, boiling), with live gauges and batch charts
+- **Scale-up charts:** heat removal, mixing, accumulation and process conditions vs. vessel size
+- **Thermal safety:** the Stoessel temperature ladder across scales
+- **Data & sources:** per-scale table (CSV download), correlation verification status, study file
+
+Edit key inputs in the sidebar (units allowed) or upload your own study file.
+
 Other commands:
 
 ```powershell

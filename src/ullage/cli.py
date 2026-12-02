@@ -39,6 +39,21 @@ def run(
 
 
 @app.command()
+def web(port: int = typer.Option(8501, help="Port for the local web server.")) -> None:
+    """Open the Ullage web interface in your browser."""
+    import subprocess
+
+    try:
+        import plotly  # noqa: F401
+        import streamlit  # noqa: F401
+    except ImportError as exc:
+        typer.echo('The web interface needs extra packages: pip install -e ".[web]"', err=True)
+        raise typer.Exit(code=1) from exc
+    app_file = Path(__file__).resolve().parent / "web" / "app.py"
+    raise typer.Exit(subprocess.call([sys.executable, "-m", "streamlit", "run", str(app_file), "--server.port", str(port)]))
+
+
+@app.command()
 def correlations() -> None:
     """Print every correlation with its source and valid range (Markdown)."""
     _utf8_stdout()
