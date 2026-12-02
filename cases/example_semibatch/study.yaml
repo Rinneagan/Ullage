@@ -10,7 +10,8 @@ recipe:
   T_process: 40 °C
   MTT: 80 °C              # solvent boiling point
   system: open            # open: the batch boils/refluxes at MTT and cannot exceed it
-  hold_time: 1 h
+  completion: 0.99        # batch ends when 99 % of the limiting reactant (A) is converted...
+  hold_time: 8 h          # ...or 8 h after dosing ends, whichever comes first
   properties:
     rho: 900 kg/m3
     cp: 1900 J/kg/K

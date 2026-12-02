@@ -45,6 +45,13 @@ def test_critical_scale_is_where_margin_crosses_zero(scan):
     assert below > 0 > above
 
 
+def test_example_batch_stalls_because_side_reaction_uses_up_b(scan):
+    for V in (scan.study.lab.V_working, 16.0):
+        sim = scan.contexts[V].sim
+        assert sim.end_reason == "stalled" and sim.exhausted == "B"
+        assert sim.t_end < 6 * 3600  # stops at the stall, not at the 8 h time limit
+
+
 def test_at_matches_rounded_volumes(scan):
     assert scan.at("F1", 0.1).V == pytest.approx(0.1)  # "100 L" parses to 0.10000000000000002
     with pytest.raises(KeyError):

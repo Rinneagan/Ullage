@@ -35,10 +35,12 @@ _TEMPLATE = r"""<!doctype html>
   input[type=range] { flex:1; min-width:160px; accent-color:var(--accent); }
   select { border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:4px; }
   .note { font-size:11px; color:var(--muted); padding:0 6px; }
+  .status { font-size:13px; font-weight:600; padding:0 6px; min-height:1.2em; }
+  .status.complete { color:var(--ok); } .status.stalled { color:var(--warn); } .status.time_limit { color:var(--fail); }
   text { fill:var(--ink); font-size:12px; }
   .muted { fill:var(--muted); font-size:11px; }
   .big { font-size:20px; font-weight:600; }
-  .label { font-size:11px; fill:var(--muted); letter-spacing:0.04em; text-transform:uppercase; }
+  .label { font-size:11px; fill:var(--muted); letter-spacing:0.03em; font-weight:600; }
 </style></head>
 <body><div class="wrap">
 <svg id="svg" viewBox="0 0 600 470" xmlns="http://www.w3.org/2000/svg">
@@ -73,6 +75,7 @@ _TEMPLATE = r"""<!doctype html>
   <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option>
     <option value="2">2×</option><option value="4">4×</option></select>
 </div>
+<div class="status" id="status"></div>
 <div class="note" id="note"></div>
 </div>
 <script>
@@ -82,6 +85,21 @@ const svgNS = "http://www.w3.org/2000/svg";
 const $ = id => document.getElementById(id);
 const el = (tag, attrs, parent) => { const e = document.createElementNS(svgNS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+// Text with real subscripts: "T_{D24}" -> T with a lowered, smaller "D24".
+// Uses explicit dy offsets (lower, then restore) because baseline-shift is unreliable across browsers.
+const SUB_DY = 3;
+const rich = (e, str) => { e.textContent = ""; let lowered = false;
+  for (const part of str.split(/(_\{[^}]*\})/)) { if (!part) continue;
+    const m = part.match(/^_\{([^}]*)\}$/), t = document.createElementNS(svgNS, "tspan");
+    if (m) {
+      if (!lowered) t.setAttribute("dy", SUB_DY);
+      t.setAttribute("font-size", "0.75em"); t.textContent = m[1]; lowered = true;
+    } else {
+      if (lowered) t.setAttribute("dy", -SUB_DY);
+      t.textContent = part; lowered = false;
+    }
+    e.appendChild(t); }
+  return e; };
 
 // ---------------- geometry (metres -> pixels) ----------------
 const boxW = 230, boxH = 330, groundY = 430, cx = 210;
@@ -135,7 +153,7 @@ if (!M.is_lab && personPx > 30 && personPx < 380 && xL - 60 > 0) {
 
 $("title").textContent = `${M.volume} ${M.is_lab ? "lab reactor" : "plant reactor"}`;
 $("subtitle").textContent =
-  `Ø ${M.T_m.toFixed(M.T_m < 1 ? 2 : 1)} m · ${M.impeller.replace("_", " ")} impeller · ${Math.round(M.rpm)} rpm · ${M.system} vessel`;
+  `Ø ${M.T_m.toFixed(M.T_m < 1 ? 2 : 1)} m · ${M.impeller.replace("_", " ")} impeller · ${Math.round(M.rpm)} min⁻¹ · ${M.system} vessel`;
 
 // ---------------- colours ----------------
 const Tlo = Math.min(M.T_process_C - 10, M.T_coolant_min_C);
@@ -180,27 +198,28 @@ function drawImpeller(phi) {
 const P = $("panel");
 const gauge = {};
 (function buildPanel() {
-  el("text", { x: 0, y: 0, class: "label" }, P).textContent = "Batch time";
+  el("text", { x: 0, y: 0, class: "label" }, P).textContent = "Batch time t";
   gauge.time = el("text", { x: 0, y: 22, class: "big" }, P);
   gauge.phase = el("text", { x: 0, y: 40, class: "muted" }, P);
+  gauge.conv = el("text", { x: 0, y: 54, class: "muted" }, P);
   // thermometer
-  el("text", { x: 0, y: 70, class: "label" }, P).textContent = "Temperature";
+  el("text", { x: 0, y: 70, class: "label" }, P).textContent = "Temperature T";
   el("rect", { x: 0, y: 78, width: 18, height: 150, rx: 9, fill: "var(--panel)", stroke: "var(--line)" }, P);
   gauge.merc = el("rect", { x: 3, y: 80, width: 12, height: 0, rx: 6 }, P);
   gauge.mtsr = el("circle", { cx: 9, cy: 0, r: 5, fill: "none", stroke: "#7a5bd1", "stroke-width": 2.5 }, P);
   const ty = T => 226 - 144 * Math.max(0, Math.min(1, (T - Tlo) / (Thi - Tlo)));
   gauge.ty = ty;
-  const marks = [[M.T_process_C, "process", "var(--ok)"], [M.MTT_C, M.system === "open" ? "boiling (MTT)" : "MTT", "var(--warn)"]];
-  if (M.T_D24_C !== null) marks.push([M.T_D24_C, "T_D24", "var(--fail)"]);
+  const marks = [[M.T_process_C, "T_{p} process", "var(--ok)"], [M.MTT_C, M.system === "open" ? "MTT (boiling)" : "MTT (pressure)", "var(--warn)"]];
+  if (M.T_D24_C !== null) marks.push([M.T_D24_C, "T_{D24} decomposition", "var(--fail)"]);
   for (const [T, name, col] of marks) {
     el("line", { x1: 20, x2: 34, y1: ty(T), y2: ty(T), stroke: col, "stroke-width": 2 }, P);
-    el("text", { x: 38, y: ty(T) + 4, class: "muted" }, P).textContent = `${Math.round(T)} °C ${name}`;
+    rich(el("text", { x: 38, y: ty(T) + 4, class: "muted" }, P), `${Math.round(T)} °C  ${name}`);
   }
   gauge.Ttext = el("text", { x: 0, y: 250, class: "big" }, P);
   gauge.Tj = el("text", { x: 0, y: 266, class: "muted" }, P);
   gauge.mtsrText = el("text", { x: 0, y: 280, class: "muted" }, P);
   // heat balance
-  el("text", { x: 0, y: 304, class: "label" }, P).textContent = "Heat release vs. max cooling";
+  rich(el("text", { x: 0, y: 304, class: "label" }, P), "Heat: Q̇_{rx} vs. UA(T_{p} − T_{c,min})");
   el("rect", { x: 0, y: 312, width: 180, height: 12, rx: 3, fill: "var(--panel)", stroke: "var(--line)" }, P);
   gauge.qbar = el("rect", { x: 0, y: 312, width: 0, height: 12, rx: 3 }, P);
   el("line", { x1: 120, x2: 120, y1: 308, y2: 328, stroke: "var(--ink)", "stroke-width": 1.5 }, P);
@@ -208,7 +227,7 @@ const gauge = {};
   gauge.qtext = el("text", { x: 0, y: 356, class: "muted" }, P);
   gauge.qtext2 = el("text", { x: 0, y: 370, class: "muted" }, P);
   // accumulation
-  el("text", { x: 0, y: 394, class: "label" }, P).textContent = `Unreacted ${M.key} (accumulation)`;
+  rich(el("text", { x: 0, y: 394, class: "label" }, P), `Accumulation X_{ac} (unreacted ${M.key})`);
   el("rect", { x: 0, y: 402, width: 180, height: 12, rx: 3, fill: "var(--panel)", stroke: "var(--line)" }, P);
   gauge.xbar = el("rect", { x: 0, y: 402, width: 0, height: 12, rx: 3, fill: "#7a5bd1" }, P);
   gauge.xtext = el("text", { x: 0, y: 428, class: "muted" }, P);
@@ -218,16 +237,26 @@ const gauge = {};
 const drops = [], bubbles = [];
 let k = 0, playing = true, phi = 0, last = performance.now();
 const duration = 22; // seconds for the whole batch at 1x
+const END = {
+  complete: { icon: "✔", label: "Reaction complete", color: "var(--ok)" },
+  stalled: { icon: "■", label: "Reaction stalled", color: "var(--warn)" },
+  time_limit: { icon: "⏱", label: "Not complete (time limit)", color: "var(--fail)" },
+};
 const visRev = Math.max(0.25, Math.min(2.5, M.rpm / 180));
-$("note").textContent = `Impeller rotation shown slowed for visibility (real speed ${Math.round(M.rpm)} rpm). ` +
+$("note").textContent = `Impeller rotation shown slowed for visibility (real speed N = ${Math.round(M.rpm)} min⁻¹). ` +
   `Batch of ${M.t_end_h.toFixed(1)} h replayed in ~${duration} s. Liquid colour = temperature; jacket colour = coolant temperature.`;
 
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const speed = parseFloat($("speed").value);
-  if (playing) { k += dt * speed * (N - 1) / duration; if (k >= N - 1) k = 0; $("scrub").value = Math.round(1000 * k / (N - 1)); }
+  if (playing) {
+    k += dt * speed * (N - 1) / duration;
+    if (k >= N - 1) { k = N - 1; playing = false; setButton(); }   // the batch is over: stop here
+    $("scrub").value = Math.round(1000 * k / (N - 1));
+  }
   const i = Math.max(0, Math.min(N - 1, Math.round(k)));
-  phi += dt * 2 * Math.PI * visRev;
+  const atEnd = i >= N - 1;
+  if (playing) phi += dt * 2 * Math.PI * visRev;   // the agitator only turns while the batch is replaying
   const T = D.T_C[i], lvl = D.level[i];
   // liquid with a gentle surface wave
   const yL = yBase - lvl * Hpx, amp = Math.min(4, 1 + visRev);
@@ -256,28 +285,47 @@ function frame(now) {
   }
   // panel
   gauge.time.textContent = `${D.t_h[i].toFixed(2)} h`;
-  gauge.phase.textContent = boil ? "BOILING: batch at its boiling point" :
-    (D.dosing[i] ? `Dosing ${M.key} (${(100 * D.t_h[i] / Math.max(M.t_dose_h, 1e-9)).toFixed(0)}% fed)` : "Hold / post-reaction");
-  gauge.phase.setAttribute("style", boil ? "fill:var(--fail);font-weight:600" : "");
+  let phase, style = "";
+  if (atEnd) {
+    const end = END[M.end_reason] || END.complete;
+    phase = `${end.icon} ${end.label}`; style = `fill:${end.color};font-weight:600`;
+  } else if (boil) {
+    phase = "BOILING: batch at its boiling point"; style = "fill:var(--fail);font-weight:600";
+  } else if (D.dosing[i]) {
+    phase = `Dosing ${M.key}: ${(100 * D.t_h[i] / Math.max(M.t_dose_h, 1e-9)).toFixed(0)} % fed`;
+  } else {
+    phase = "Reacting after dosing";
+  }
+  gauge.phase.textContent = phase;
+  gauge.phase.setAttribute("style", style);
+  gauge.conv.textContent = `${(100 * D.conv[i]).toFixed(1)} % of ${M.limiting} converted (target ${(100 * M.target).toFixed(0)} %)`;
+  $("status").textContent = atEnd ? M.status : "";
+  $("status").className = atEnd ? `status ${M.end_reason}` : "status";
   const yT = gauge.ty(T);
   gauge.merc.setAttribute("y", yT); gauge.merc.setAttribute("height", Math.max(0, 226 - yT));
   gauge.merc.setAttribute("fill", tempColor(T));
   gauge.mtsr.setAttribute("cy", gauge.ty(D.MTSR_C[i]));
   gauge.Ttext.textContent = `${T.toFixed(1)} °C`;
-  gauge.Tj.textContent = `jacket ${D.Tj_C[i].toFixed(1)} °C`;
-  gauge.mtsrText.textContent = `MTSR now ${D.MTSR_C[i].toFixed(0)} °C (purple ring)`;
+  rich(gauge.Tj, `jacket T_{j} = ${D.Tj_C[i].toFixed(1)} °C`);
+  gauge.mtsrText.textContent = `MTSR(t) = ${D.MTSR_C[i].toFixed(0)} °C (purple ring)`;
   const ratio = D.Qrx_kW[i] / Math.max(M.cooling_capacity_kW, 1e-12);
   gauge.qbar.setAttribute("width", Math.min(180, 120 * ratio));
   gauge.qbar.setAttribute("fill", ratio > 1 ? "var(--fail)" : ratio > 0.8 ? "var(--warn)" : "var(--ok)");
-  gauge.qtext.textContent = `${D.Qrx_kW[i].toPrecision(3)} kW released`;
-  gauge.qtext2.textContent = `${M.cooling_capacity_kW.toPrecision(3)} kW max cooling` +
-    (boil ? ` · ${D.Qevap_kW[i].toPrecision(3)} kW boiling` : "");
+  rich(gauge.qtext, `Q̇_{rx} = ${D.Qrx_kW[i].toPrecision(3)} kW released`);
+  rich(gauge.qtext2, `UA(T_{p} − T_{c,min}) = ${M.cooling_capacity_kW.toPrecision(3)} kW` +
+    (boil ? ` · Q̇_{evap} = ${D.Qevap_kW[i].toPrecision(3)} kW` : ""));
   gauge.xbar.setAttribute("width", 180 * Math.min(1, D.Xac[i]));
-  gauge.xtext.textContent = `${(100 * D.Xac[i]).toFixed(1)} % of the ${M.key} charge`;
+  rich(gauge.xtext, `X_{ac} = ${(100 * D.Xac[i]).toFixed(1)} % of the ${M.key} charge`);
   requestAnimationFrame(frame);
 }
-$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "⏸ Pause" : "▶ Play"; };
-$("scrub").oninput = e => { k = (N - 1) * e.target.value / 1000; };
+function setButton() {
+  $("play").textContent = playing ? "⏸ Pause" : (k >= N - 1 ? "↺ Replay" : "▶ Play");
+}
+$("play").onclick = () => {
+  if (!playing && k >= N - 1) k = 0;   // replay from the start once the batch has ended
+  playing = !playing; setButton();
+};
+$("scrub").oninput = e => { k = (N - 1) * e.target.value / 1000; setButton(); };
 requestAnimationFrame(frame);
 </script></body></html>
 """

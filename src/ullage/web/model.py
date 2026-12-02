@@ -122,6 +122,7 @@ def animation_frames(ctx: ScaleContext, n_frames: int = 240) -> dict[str, Any]:
         "Qevap_kW": (sim.Q_evap[idx] / 1e3).round(4).tolist(),
         "Xac": sim.X_ac[idx].round(4).tolist(),
         "MTSR_C": (sim.MTSR_t[idx] - 273.15).round(2).tolist(),
+        "conv": sim.conversion[idx].round(4).tolist(),
         "dosing": [bool(t <= t_dose and recipe.feed is not None) for t in sim.t[idx]],
         "meta": {
             "volume": format_volume(ctx.V),
@@ -139,6 +140,10 @@ def animation_frames(ctx: ScaleContext, n_frames: int = 240) -> dict[str, Any]:
             "t_end_h": float(sim.t[-1] / 3600),
             "system": recipe.system,
             "key": sim.key,
+            "limiting": sim.limiting,
+            "target": sim.target_conversion,
+            "end_reason": sim.end_reason,
+            "status": sim.status,
             "cooling_capacity_kW": ctx.UA(ctx.V) * (recipe.T_process - ctx.T_coolant_min) / 1e3,
         },
     }

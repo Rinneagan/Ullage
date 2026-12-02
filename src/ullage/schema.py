@@ -178,7 +178,10 @@ class Recipe(_Model):
     reactions: list[Reaction] = Field(min_length=1)
     initial: dict[str, Concentration]
     feed: Feed | None = None
-    hold_time: Time = 3600.0
+    # The batch ends when the limiting reactant of the main reaction reaches `completion`
+    # conversion, or after `hold_time` past the end of dosing, whichever comes first.
+    completion: float = Field(default=0.99, gt=0, lt=1)
+    hold_time: Time = Field(default=8 * 3600.0, gt=0, description="Maximum hold after dosing")
     decomposition: Decomposition | None = None
 
     @property

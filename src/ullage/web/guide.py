@@ -33,27 +33,43 @@ VERDICTS = [
     ("FAIL", "red", "A limit is exceeded at this size. Change the process or the equipment before scaling up."),
 ]
 
+# (term, explanation). Both are markdown; LaTeX between $...$ renders with KaTeX.
 GLOSSARY = [
-    ("Critical scale", "The smallest working volume at which a check first fails. Below it the process is fine for that check."),
-    ("Scale-up rule", "How agitator speed is chosen in bigger vessels: constant power per volume (P/V), tip speed, speed, or blend time."),
-    ("Blend time", "Time for the vessel contents to become 95 % uniform. Grows with vessel size."),
-    ("P/V", "Agitator power per unit volume (W/m³), a common basis for scaling stirring."),
-    ("Tip speed", "Speed of the impeller blade tips (m/s). Limited in practice by shear and mechanical design."),
-    ("U, UA", "Overall heat-transfer coefficient (W/m²K) and U times jacket area (W/K). Cooling capacity is UA × (batch − coolant temperature)."),
-    ("Heat ratio", "Peak heat released by the reaction divided by the maximum the jacket can remove. Above 100 % the batch overheats."),
-    ("Accumulation", "Fraction of dosed reactant present but not yet reacted. It is stored energy if cooling or stirring fails."),
-    ("MTSR", "Maximum Temperature of the Synthesis Reaction: how hot the batch would get if cooling failed at the worst moment."),
-    ("MTT", "Maximum Technical Temperature: the boiling point (open vessel) or the temperature at the pressure limit (closed vessel)."),
-    ("T_D24", "Temperature at which a decomposition would reach its maximum rate in 24 h without cooling. Stay well below it."),
-    ("Stoessel class", "Criticality class 1 (safest) to 5 from the order of process temperature, MTSR, MTT and T_D24."),
-    ("Selectivity", "Share of the converted reactant that became the wanted product rather than side products."),
+    ("Critical scale", "The smallest working volume $V_\\mathrm{crit}$ at which a check first fails. Below it the "
+     "process is fine for that check."),
+    ("Scale-up rule", "How the agitator speed $N$ is chosen in bigger vessels: constant power per volume "
+     "$\\dfrac{P}{V}$, constant tip speed $\\pi N D$, constant $N$, or constant blend time $\\theta_{95}$."),
+    ("Blend time $\\theta_{95}$", "Time for the contents to become 95 % uniform. For turbulent flow "
+     "$\\theta_{95} = \\dfrac{5.20}{N\\,N_p^{1/3}}\\left(\\dfrac{T}{D}\\right)^{2}$, so it grows with vessel size."),
+    ("Power per volume $\\dfrac{P}{V}$", "Agitator power per unit volume, in W m$^{-3}$, with "
+     "$P = N_p\\,\\rho N^3 D^5$. A common basis for scaling stirring."),
+    ("Tip speed", "Speed of the impeller blade tips, $u_\\mathrm{tip} = \\pi N D$, in m s$^{-1}$. Limited in "
+     "practice by shear and mechanical design."),
+    ("$U$ and $UA$", "$U$ is the overall heat-transfer coefficient (W m$^{-2}$ K$^{-1}$), $UA$ the same times the "
+     "jacket area (W K$^{-1}$). Cooling capacity is $\\dot Q_\\mathrm{cool,max} = UA\\,(T_p - T_{c,\\min})$."),
+    ("Heat ratio", "Peak reaction heat over the most the jacket can remove: "
+     "$\\dfrac{\\dot Q_{rx,\\max}}{UA\\,(T_p - T_{c,\\min})}$. Above 1 (100 %) the batch overheats."),
+    ("Accumulation $X_{ac}$", "Fraction of the dosed reactant present but not yet reacted, "
+     "$X_{ac} = \\dfrac{n_\\mathrm{key}(t)}{n_\\mathrm{key,total}}$. It is stored energy if cooling or stirring fails."),
+    ("$\\mathrm{MTSR}$", "Maximum Temperature of the Synthesis Reaction: how hot the batch would get if cooling "
+     "failed at the worst moment, "
+     "$\\mathrm{MTSR} = \\max_t\\left[T_r + X_{ac}\\,\\Delta T_{ad}\\,\\dfrac{m_f}{m(t)}\\right]$."),
+    ("$\\mathrm{MTT}$", "Maximum Technical Temperature: the boiling point (open vessel) or the temperature at the "
+     "pressure limit (closed vessel)."),
+    ("$T_{D24}$", "Temperature at which a decomposition reaches its maximum rate in 24 h without cooling, from "
+     "$\\mathrm{TMR}_{ad} = \\dfrac{c_p R T_0^2}{q_0 E}$. Stay well below it."),
+    ("Stoessel class", "Criticality class 1 (safest) to 5 from the order of $T_p$, $\\mathrm{MTSR}$, "
+     "$\\mathrm{MTT}$ and $T_{D24}$."),
+    ("Selectivity", "Share of the converted reactant that became the wanted product: "
+     "$S = \\dfrac{\\text{product formed}}{\\text{key reactant converted}}$ (stoichiometry-corrected)."),
     ("Study file", "A YAML file describing the recipe, lab vessel and plant scales. The example is a good template."),
 ]
 
 GOOD_TO_KNOW = [
     "Ullage is a **screening tool** in development and is **not yet validated**. Use it to find questions, not to approve a process.",
     "Every correlation shows how far it is verified (Data & sources). Warnings appear when a correlation is used outside the range it was fitted on.",
-    "The jacket heat-transfer constant is the most uncertain input: published values differ up to about 3×. A **measured lab UA** improves results the most.",
+    "The jacket heat-transfer constant $C$ in $\\mathrm{Nu} = C\\,\\mathrm{Re}^{2/3}\\mathrm{Pr}^{1/3}$ is the most "
+    "uncertain input: published values differ up to about 3×. A **measured lab $UA$** improves results the most.",
     "The example study uses made-up numbers to demonstrate the tool.",
 ]
 
@@ -70,25 +86,29 @@ PAGE_HELP = {
         "**Animation:** liquid colour = batch temperature (blue cool → red hot); jacket colour = coolant. "
         "The level rises while feed is dosed; drops fall from the feed pipe; bubbles mean the batch is boiling. "
         "Use Pause and the timeline to stop at any moment.\n\n"
-        "**Gauges:** the thermometer marks process temperature, boiling/MTT and T_D24; the purple ring is MTSR. "
-        "The heat bar turns red when reaction heat exceeds the jacket's cooling limit.\n\n"
+        "**Gauges:** the thermometer marks the process temperature $T_p$, boiling/$\\mathrm{MTT}$ and $T_{D24}$; "
+        "the purple ring is $\\mathrm{MTSR}$. The heat bar turns red when $\\dot Q_{rx}$ exceeds the jacket's "
+        "cooling limit $UA\\,(T_p - T_{c,\\min})$.\n\n"
         "**Charts below:** the full batch history at this size."
     ),
     "scaleup": (
         "Each chart plots one check against vessel size (log scale). The dashed red line marks the critical scale, "
         "and grey lines mark your plant vessels.\n\n"
-        "**Heat removal:** the blue line must stay below 100 %.\n\n"
-        "**Macromixing:** the orange reaction half-life must stay above the blue 8 × blend time line.\n\n"
-        "**Process panel:** how speed, power, cooling area and selectivity change as the vessel grows."
+        "**Heat removal:** the blue line $\\dfrac{\\dot Q_{rx,\\max}}{UA\\,(T_p - T_{c,\\min})}$ must stay below 1 (100 %).\n\n"
+        "**Macromixing:** the orange half-life $t_{1/2}$ must stay above the blue $8\\,\\theta_{95}$ line.\n\n"
+        "**Process panel:** how $N$, $\\dfrac{P}{V}$, $\\dfrac{UA}{V}$ and selectivity change as the vessel grows.\n\n"
+        "All equations are listed on **Data & sources**."
     ),
     "thermal": (
-        "The ladder shows four temperatures: process temperature, MTSR (purple, per vessel), MTT (boiling or pressure "
-        "limit) and T_D24 (decomposition). MTSR must stay below MTT and well below T_D24.\n\n"
+        "The ladder shows four temperatures: the process temperature $T_p$, $\\mathrm{MTSR}$ (purple, per vessel), "
+        "$\\mathrm{MTT}$ (boiling or pressure limit) and $T_{D24}$ (decomposition). Safe operation needs "
+        "$\\mathrm{MTSR} < \\mathrm{MTT}$ and $\\mathrm{MTSR} \\ll T_{D24}$.\n\n"
         "Classes 1–2 are low risk; class 3 relies on boiling or venting as a barrier; classes 4–5 can trigger a "
         "decomposition."
     ),
     "data": (
         "**Table:** every scanned vessel size with the main numbers; download it as CSV for your own analysis.\n\n"
+        "**Equations:** every equation the model uses, typeset, with its source.\n\n"
         "**Correlations:** where each engineering formula comes from and how far it has been checked.\n\n"
         "**Study file:** the exact inputs used for this run, so results can be reproduced."
     ),

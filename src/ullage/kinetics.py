@@ -30,6 +30,7 @@ from scipy.integrate import solve_ivp
 from ullage.schema import Recipe
 
 R_GAS = 8.314462618  # J/mol/K
+STALL_RATE_PER_HOUR = 1e-3  # below 0.1 % conversion per hour, the reaction is treated as stopped
 
 
 class KineticModel:
@@ -76,6 +77,23 @@ def key_species(recipe: Recipe, model: KineticModel) -> str:
     return min(charged, key=lambda s: recipe.initial[s] / -main.stoich[s])
 
 
+def limiting_species(recipe: Recipe, model: KineticModel) -> str:
+    """Reactant of the main reaction that runs out first (initial charge plus everything fed)."""
+    main = recipe.reactions[0]
+    feed = recipe.feed
+
+    def available(s: str) -> float:  # mol per m³ of final volume
+        f = feed.volume_fraction if feed else 0.0
+        charged = recipe.initial.get(s, 0.0) * (1.0 - f)
+        fed = feed.concentrations.get(s, 0.0) * f if feed else 0.0
+        return charged + fed
+
+    reactants = [s for s, v in main.stoich.items() if v < 0 and available(s) > 0]
+    if not reactants:
+        raise ValueError("The main reaction has no reactant in the initial charge or the feed")
+    return min(reactants, key=lambda s: available(s) / -main.stoich[s])
+
+
 @dataclass
 class SimResult:
     mode: str
@@ -95,6 +113,41 @@ class SimResult:
     T_process: float
     dT_ad: float  # K, adiabatic rise for full conversion of the key reactant (final mass)
     rho: float
+    limiting: str  # limiting reactant of the main reaction
+    conversion: np.ndarray  # conversion of the limiting reactant over time
+    target_conversion: float  # the batch ends when this conversion is reached
+    t_complete: float | None  # s, when the target was reached; None if it never was
+    t_dose: float  # s, end of dosing (0 for batch)
+    max_hold: float  # s, longest hold allowed after dosing
+    end_reason: str = "complete"  # "complete" | "stalled" | "time_limit"
+    exhausted: str | None = None  # a co-reactant that ran out, if any
+
+    @property
+    def completed(self) -> bool:
+        return self.end_reason == "complete"
+
+    @property
+    def t_end(self) -> float:
+        return float(self.t[-1])
+
+    @property
+    def final_conversion(self) -> float:
+        return float(self.conversion[-1])
+
+    @property
+    def status(self) -> str:
+        """One-line description of how the batch ended."""
+        h = self.t_end / 3600
+        if self.end_reason == "complete":
+            return f"Reaction complete: {self.target_conversion:.0%} of {self.limiting} converted at t = {h:.2f} h."
+        if self.end_reason == "stalled":
+            why = (f"{self.exhausted} ran out (used up by side reactions)" if self.exhausted
+                   else "the reaction effectively stopped")
+            return (f"Reaction stalled at t = {h:.2f} h: {why}, with {self.final_conversion:.1%} of {self.limiting} "
+                    f"converted (target {self.target_conversion:.0%}).")
+        return (f"Reaction NOT complete: {self.final_conversion:.1%} of {self.limiting} converted after the "
+                f"maximum hold of {self.max_hold / 3600:.2g} h following dosing (target "
+                f"{self.target_conversion:.0%}); it is still reacting slowly.")
 
     @property
     def MTSR(self) -> float:
@@ -191,25 +244,79 @@ def simulate(
 
     n_scale = max(float(n0.sum()), float(F_feed.sum()) * t_dose, 1e-30)
     atol = np.concatenate([np.full(ns, 1e-9 * n_scale), [1e-12 * V_final, 1e-6]])
-    phases: list[tuple[float, float, bool]] = []
-    if feed:
-        phases.append((0.0, t_dose, True))
-    phases.append((t_dose, t_dose + recipe.hold_time, False))
+
+    # The batch ends when the limiting reactant reaches the target conversion, or when the
+    # maximum hold time after dosing runs out (slow or incomplete reactions).
+    lim = model.index[limiting_species(recipe, model)]
+    n_lim_total = n0[lim] + F_feed[lim] * t_dose
+    target = recipe.completion
+
+    def conversion(y_: np.ndarray) -> float:
+        return 1.0 - max(float(y_[lim]), 0.0) / n_lim_total
+
+    def complete(t: float, y_: np.ndarray, dosing: bool) -> float:
+        return conversion(y_) - target
+
+    complete.terminal = True  # type: ignore[attr-defined]
+    complete.direction = 1  # type: ignore[attr-defined]
+
+    def conversion_rate(y_: np.ndarray) -> float:
+        """d(conversion)/dt in 1/s after dosing (no feed)."""
+        n_, V_, T_ = y_[:ns], y_[ns], y_[ns + 1]
+        r_ = model.rates(n_ / V_, T_)
+        return -V_ * float(model.nu[:, lim] @ r_) / n_lim_total
+
+    def stalled(t: float, y_: np.ndarray, dosing: bool) -> float:
+        return conversion_rate(y_) * 3600.0 - STALL_RATE_PER_HOUR
+
+    stalled.terminal = True  # type: ignore[attr-defined]
+    stalled.direction = -1  # type: ignore[attr-defined]
 
     y = np.concatenate([n0, [V0, T_p]])
     ts, ys, dosing_flags = [], [], []
-    for i, (t0, t1, dosing) in enumerate(phases):
+    if feed:
         sol = solve_ivp(
-            rhs, (t0, t1), y, method="LSODA", args=(dosing,), rtol=1e-7, atol=atol,
-            t_eval=np.linspace(t0, t1, 401), max_step=(t1 - t0) / 200.0,
+            rhs, (0.0, t_dose), y, method="LSODA", args=(True,), rtol=1e-7, atol=atol,
+            t_eval=np.linspace(0.0, t_dose, 401), max_step=t_dose / 200.0,
         )
         if not sol.success:
-            raise RuntimeError(f"Reactor simulation failed: {sol.message}")
-        start = 0 if i == 0 else 1  # drop the duplicated phase boundary
-        ts.append(sol.t[start:])
-        ys.append(sol.y[:, start:])
-        dosing_flags.append(np.full(sol.t[start:].size, dosing))
+            raise RuntimeError(f"Reactor simulation failed during dosing: {sol.message}")
+        ts.append(sol.t)
+        ys.append(sol.y)
+        dosing_flags.append(np.full(sol.t.size, True))
         y = sol.y[:, -1]
+
+    t0 = t_dose
+    t_complete: float | None = None
+    end_reason = "complete"
+    if conversion(y) >= target:
+        t_complete = t0
+    elif conversion_rate(y) * 3600.0 < STALL_RATE_PER_HOUR and ts:
+        end_reason = "stalled"  # already stopped by the end of dosing
+    else:
+        t_max = t0 + recipe.hold_time
+        sol = solve_ivp(
+            rhs, (t0, t_max), y, method="LSODA", args=(False,), rtol=1e-7, atol=atol,
+            events=(complete, stalled), dense_output=True, max_step=(t_max - t0) / 200.0,
+        )
+        if not sol.success:
+            raise RuntimeError(f"Reactor simulation failed after dosing: {sol.message}")
+        t_end = float(sol.t[-1])
+        if sol.t_events[0].size:
+            t_complete = t_end = float(sol.t_events[0][0])
+        elif sol.t_events[1].size:
+            end_reason, t_end = "stalled", float(sol.t_events[1][0])
+        else:
+            end_reason = "time_limit"
+        t_hold = np.linspace(t0, t_end, 401)
+        start = 1 if ts else 0  # drop the duplicated phase boundary
+        ts.append(t_hold[start:])
+        ys.append(sol.sol(t_hold)[:, start:])
+        dosing_flags.append(np.full(t_hold[start:].size, False))
+    if not ts:  # nothing simulated (degenerate: complete or stalled at t = 0)
+        ts.append(np.array([0.0]))
+        ys.append(y[:, None])
+        dosing_flags.append(np.array([False]))
 
     t = np.concatenate(ts)
     Y = np.concatenate(ys, axis=1)
@@ -249,8 +356,24 @@ def simulate(
     MTSR_t = T + heat_potential / (p.rho * V * p.cp)
     dT_ad = n_key_total / nu_key * max(-dH_main, 0.0) / (p.rho * V_final * p.cp)
 
+    conv = 1.0 - np.maximum(n[lim], 0.0) / n_lim_total
+
     return SimResult(
         mode=mode, t=t, T=T, V=V, n=n, Q_rx=Q_rx, Q_cool=Q_cool, Q_evap=Q_evap, T_jacket=T_j, X_ac=X_ac,
         MTSR_t=MTSR_t, tau_key=tau, species=list(model.species), key=key, T_process=T_p,
-        dT_ad=dT_ad, rho=p.rho,
+        dT_ad=dT_ad, rho=p.rho, limiting=model.species[lim], conversion=conv, target_conversion=target,
+        t_complete=t_complete, t_dose=t_dose, max_hold=recipe.hold_time, end_reason=end_reason,
+        exhausted=_exhausted_reactant(recipe, model, n[:, -1], n0 + F_feed * t_dose, lim),
     )
+
+
+def _exhausted_reactant(
+    recipe: Recipe, model: KineticModel, n_end: np.ndarray, n_total: np.ndarray, lim: int
+) -> str | None:
+    """A main-reaction reactant (other than the limiting one) with under 0.5 % of its total amount left."""
+    main = recipe.reactions[0]
+    for s, v in main.stoich.items():
+        i = model.index[s]
+        if v < 0 and i != lim and n_total[i] > 0 and n_end[i] < 5e-3 * n_total[i]:
+            return s
+    return None

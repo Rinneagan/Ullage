@@ -28,31 +28,39 @@ from ullage.web.model import (
     to_inline_yaml,
     worst_verdict,
 )
+from ullage.web.notation import EQUATIONS, explain
 from ullage.web.vessel import vessel_html
 
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLES = {p.parent.name: p for p in sorted((ROOT / "cases").glob("*/study.yaml"))}
 BADGE = {"OK": ("green", ":material/check_circle:"), "WARN": ("orange", ":material/warning:"),
          "FAIL": ("red", ":material/cancel:")}
+TABLE_HEADERS = {  # data-table columns (tables cannot render LaTeX, so Unicode notation)
+    "Diameter_m": "Tank Ø T (m)", "Impeller_D_m": "Impeller Ø D (m)", "rpm": "N (min⁻¹)", "Re": "Re",
+    "P_per_V_W_m3": "P/V (W m⁻³)", "Tip_speed_m_s": "Tip speed (m s⁻¹)", "Blend_time_s": "θ₉₅ (s)",
+    "U_W_m2K": "U (W m⁻² K⁻¹)", "UA_per_V_W_m3K": "UA/V (W m⁻³ K⁻¹)", "Overheat_K": "ΔT over setpoint (K)",
+    "MTSR_C": "MTSR (°C)", "X_ac_max": "Peak accumulation", "Selectivity": "Selectivity S",
+    "Boiled": "Boils?",
+}
 RULES = ["constant_P_per_V", "constant_tip_speed", "constant_N", "constant_blend_time"]
 IMPELLERS = ["pitched_blade", "rushton", "hydrofoil", "retreat_curve"]
 
 # Toolbar groups: (group, icon, [(label, path in study file, help)])
 GROUPS = [
     ("Process conditions", ":material/thermostat:", [
-        ("Process temperature", ("recipe", "T_process"), "Temperature the batch is held at, e.g. 40 °C"),
-        ("MTT", ("recipe", "MTT"), "Boiling point (open vessel) or temperature at the pressure limit (closed)"),
+        ("Process temperature $T_p$", ("recipe", "T_process"), "Temperature the batch is held at, e.g. 40 °C"),
+        (r"$\mathrm{MTT}$", ("recipe", "MTT"), "Boiling point (open vessel) or temperature at the pressure limit (closed)"),
         ("Dosing time", ("recipe", "feed", "dosing_time"), "How long the feed is added over, e.g. 2 h or 30 min"),
     ]),
     ("Chemistry", ":material/science:", [
-        ("Rate constant k_ref (main reaction)", ("recipe", "reactions", 0, "k_ref"), "e.g. 5e-3 L/mol/s"),
-        ("Reaction enthalpy ΔH (main reaction)", ("recipe", "reactions", 0, "dH"), "Negative = exothermic, e.g. -150 kJ/mol"),
-        ("T_D24 (decomposition)", ("recipe", "decomposition", "T_D24"), "From DSC/ARC data, e.g. 135 °C"),
+        (r"Rate constant $k_\mathrm{ref}$ (main reaction)", ("recipe", "reactions", 0, "k_ref"), "e.g. 5e-3 L/mol/s"),
+        (r"Reaction enthalpy $\Delta H$ (main reaction)", ("recipe", "reactions", 0, "dH"), "Negative = exothermic, e.g. -150 kJ/mol"),
+        ("Decomposition limit $T_{D24}$", ("recipe", "decomposition", "T_D24"), "From DSC/ARC data, e.g. 135 °C"),
     ]),
     ("Equipment and scale-up", ":material/factory:", [
-        ("Lab agitator speed", ("lab", "N"), "e.g. 600 rpm"),
+        ("Lab agitator speed $N$", ("lab", "N"), "e.g. 600 rpm"),
         ("Plant vessel sizes", ("plant", "scales"), "A list, e.g. [100 L, 1 m3, 6.3 m3]"),
-        ("Coldest plant coolant", ("plant", "vessel", "jacket", "T_coolant_min"), "e.g. 5 °C (water) or -10 °C (brine)"),
+        (r"Coldest plant coolant $T_{c,\min}$", ("plant", "vessel", "jacket", "T_coolant_min"), "e.g. 5 °C (water) or -10 °C (brine)"),
         ("Max plant tip speed", ("plant", "max_tip_speed"), "e.g. 5 m/s"),
     ]),
 ]
@@ -151,7 +159,7 @@ def _group_fields(data: dict, edited: dict, group: str, fields: list, key_prefix
                 "Plant impeller", IMPELLERS, index=IMPELLERS.index(imp.get("type", "pitched_blade")),
                 key=f"{key_prefix}impeller", format_func=lambda s: s.replace("_", " "))
             c_h = st.text_input(
-                "Jacket heat-transfer constant C", value="" if imp.get("C_h") is None else str(imp["C_h"]),
+                r"Jacket constant $C$ in $\mathrm{Nu} = C\,\mathrm{Re}^{2/3}\mathrm{Pr}^{1/3}$", value="" if imp.get("C_h") is None else str(imp["C_h"]),
                 key=f"{key_prefix}C_h", placeholder="blank = library value",
                 help="The most uncertain input: published values span about 0.35 to 1.0.")
             if c_h.strip():
@@ -305,7 +313,7 @@ def page_overview() -> None:
         with grid[i % 2].container(border=True):
             st.markdown(f"**{mode.id} · {mode.title}**")
             verdict_badge(r.verdict)
-            st.markdown(r.explanation)
+            st.markdown(explain(r.explanation))
     warnings = list(dict.fromkeys(w for s in scan.results.values() for r in s for w in r.warnings))
     if warnings:
         with st.expander(f"{len(warnings)} model warning(s): some correlations are used outside their fitted range",
@@ -344,22 +352,32 @@ def page_simulator() -> None:
                 st.error(f"The batch boils: up to {sim.Q_evap_peak / 1e3:.3g} kW of vapour load on the condenser.",
                          icon=":material/local_fire_department:")
         with st.container(border=True):
+            st.markdown("**How the batch ends**")
+            show = {"complete": (st.success, ":material/check_circle:"),
+                    "stalled": (st.warning, ":material/pause_circle:"),
+                    "time_limit": (st.error, ":material/timer_off:")}[sim.end_reason]
+            show[0](sim.status, icon=show[1])
+            st.caption(f"The batch ends at {sim.target_conversion:.0%} conversion of the limiting reactant, when the "
+                       f"reaction stops, or {sim.max_hold / 3600:.2g} h after dosing, whichever comes first "
+                       "(set `completion` and `hold_time` in the study file).")
+        with st.container(border=True):
             st.markdown("**Temperature and safety**")
             m1, m2 = st.columns(2)
-            m1.metric("Peak temperature", f"{to_celsius(sim.T.max()):.1f} °C",
+            m1.metric("Peak temperature $T_{\\max}$", f"{to_celsius(sim.T.max()):.1f} °C",
                       delta=f"+{sim.dT_max:.1f} K over setpoint" if sim.dT_max > 0.05 else "held at setpoint",
                       delta_color="inverse")
-            m2.metric("MTSR", f"{to_celsius(sim.MTSR):.0f} °C")
-            m1.metric("Peak accumulation", f"{sim.X_ac_max:.0%}")
+            m2.metric("$\\mathrm{MTSR}$", f"{to_celsius(sim.MTSR):.0f} °C")
+            m1.metric("Peak accumulation $X_{ac,\\max}$", f"{sim.X_ac_max:.0%}")
             sel = ctx.selectivity()
-            m2.metric("Selectivity", "-" if sel is None else f"{sel:.3f}")
+            m2.metric("Selectivity $S$", "-" if sel is None else f"{sel:.3f}")
         with st.container(border=True):
             st.markdown("**Equipment**")
             m1, m2 = st.columns(2)
-            m1.metric("Diameter", f"{ctx.geom.T:.2f} m")
-            m2.metric("Agitator", f"{a.N * 60:.0f} rpm", help=f"tip speed {a.tip_speed:.2f} m/s")
-            m1.metric("Blend time", f"{a.blend_time:.1f} s")
-            m2.metric("Overall U", f"{ctx.U:.0f} W/m²K")
+            m1.metric("Tank diameter $T$", f"{ctx.geom.T:.2f} m")
+            m2.metric("Agitator speed $N$", f"{a.N * 60:.0f} min⁻¹",
+                      help=f"Tip speed πND = {a.tip_speed:.2f} m s⁻¹")
+            m1.metric("Blend time $\\theta_{95}$", f"{a.blend_time:.1f} s")
+            m2.metric("Overall coefficient $U$", f"{ctx.U:.0f} W m⁻² K⁻¹")
     with st.container(border=True):
         st.plotly_chart(charts.batch_chart(ctx), use_container_width=True, theme="streamlit")
 
@@ -394,19 +412,24 @@ def page_thermal() -> None:
     left, right = st.columns([3, 2], gap="large")
     with left.container(border=True):
         st.markdown("**Class at each vessel**")
-        rows = []
+        lines = ["| Vessel | Class | $\\mathrm{MTSR}$ (°C) | $T_{D24} - \\mathrm{MTSR}$ (K) | Verdict |",
+                 "|---|:-:|--:|--:|---|"]
         for V in [scan.study.lab.V_working, *sorted(scan.study.plant.scales)]:
             r = scan.at("F2", V)
-            rows.append({"Vessel": format_volume(V), "Class": int(r.quantities["class"]),
-                         "MTSR (°C)": round(to_celsius(r.quantities["MTSR_K"]), 1),
-                         "Headroom to T_D24 (K)": round(r.quantities["td24_headroom_K"], 1),
-                         "Verdict": r.verdict})
-        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+            head = r.quantities["td24_headroom_K"]
+            head_txt = "∞" if head == float("inf") else f"{head:.1f}"
+            color = BADGE[r.verdict][0]
+            lines.append(f"| {format_volume(V)} | {int(r.quantities['class'])} | "
+                         f"{to_celsius(r.quantities['MTSR_K']):.1f} | {head_txt} | :{color}-badge[{r.verdict}] |")
+        st.markdown("\n".join(lines))
     with right.container(border=True):
         st.markdown("**What the classes mean**")
-        st.markdown("- **1–2:** low risk; avoid holding the batch hot for long\n"
-                    "- **3:** relies on boiling or venting as a barrier; check reflux/vent capacity\n"
-                    "- **4–5:** a decomposition can be triggered; needs reliable technical measures")
+        st.markdown("- **1–2** ($\\mathrm{MTSR} < \\mathrm{MTT}$, $\\mathrm{MTSR} < T_{D24}$): low risk; avoid "
+                    "holding the batch hot for long\n"
+                    "- **3** ($\\mathrm{MTT} < \\mathrm{MTSR} < T_{D24}$): relies on boiling or venting as a barrier; "
+                    "check reflux/vent capacity\n"
+                    "- **4–5** ($\\mathrm{MTSR} > T_{D24}$): a decomposition can be triggered; needs reliable "
+                    "technical measures")
         st.caption("Source: Stoessel, Thermal Safety of Chemical Processes, 2nd ed. (2020), §3.3.")
 
 
@@ -418,9 +441,24 @@ def page_data() -> None:
     with st.container(border=True):
         st.markdown("**Every scanned vessel size**")
         df = pd.DataFrame(scale_rows(scan))
-        st.dataframe(df.drop(columns=["V_m3"]), hide_index=True, use_container_width=True)
+        shown = df.drop(columns=["V_m3"]).rename(columns=TABLE_HEADERS)
+        number_format = {c: st.column_config.NumberColumn(c, format="%.4g") for c in shown.columns
+                         if shown[c].dtype.kind == "f" and c != "Peak accumulation"}
+        number_format["Peak accumulation"] = st.column_config.NumberColumn("Peak accumulation", format="percent")
+        number_format["Re"] = st.column_config.NumberColumn("Re", format="%.3e")
+        st.dataframe(shown, hide_index=True, use_container_width=True, column_config=number_format)
         st.download_button("Download table (CSV)", df.to_csv(index=False), file_name="ullage_scan.csv",
                            mime="text/csv", icon=":material/download:")
+    with st.container(border=True):
+        st.markdown("**Equations used**")
+        st.caption("Every equation in the model, with its source. Symbols are defined under each equation.")
+        groups = list(dict.fromkeys(g for g, *_ in EQUATIONS))
+        for tab, group in zip(st.tabs(groups), groups):
+            with tab:
+                for _, title, tex, note, source in (e for e in EQUATIONS if e[0] == group):
+                    st.markdown(f"**{title}**")
+                    st.latex(tex)
+                    st.caption(f"{note}  \nSource: {source}")
     with st.container(border=True):
         st.markdown("**Correlations and how far they are verified**")
         reg = pd.DataFrame([{"Correlation": c.name, "Status": c.status, "Source": c.source,

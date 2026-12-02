@@ -60,6 +60,10 @@ See [cases/example_semibatch/study.yaml](cases/example_semibatch/study.yaml). Qu
 written with units (`"25 °C"`, `"2 h"`, `"45 kJ/mol"`, `"1.2 L/mol/s"`). Bare numbers are read
 as °C for temperatures, rpm for agitator speed and SI for everything else.
 
+The batch ends when the limiting reactant reaches `recipe.completion` conversion (default 0.99), when the
+reaction stalls (for example a co-reactant runs out), or `recipe.hold_time` after dosing (default 8 h),
+whichever comes first. The report says which one happened.
+
 Set `recipe.system` to `open` (default: the batch boils and refluxes at `MTT`, so it can never
 exceed it) or `closed` (`MTT` is the temperature at the pressure limit, and nothing caps the temperature).
 

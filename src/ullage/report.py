@@ -59,6 +59,12 @@ def text_report(scan: ScanResult, detail: bool = False) -> str:
     for mode in scan.modes:
         out.append(f"  {mode.id}: {scan.at(mode.id, V_max).explanation}")
 
+    out.append("")
+    out.append("How the batch ends:")
+    lab_V = study.lab.V_working
+    out.append(f"  lab {format_volume(lab_V)}: {scan.contexts[lab_V].sim.status}")
+    out.append(f"  plant {format_volume(V_max)}: {scan.contexts[V_max].sim.status}")
+
     warnings: list[str] = []
     for series in scan.results.values():
         for r in series:
@@ -82,9 +88,10 @@ def text_report(scan: ScanResult, detail: bool = False) -> str:
                 f"{a.tip_speed:.2f}", f"{a.blend_time:.3g}", f"{ctx.U:.0f}", f"{ctx.UA(V):.3g}",
                 f"{ctx.sim.dT_max:.1f}", f"{to_celsius(ctx.sim.MTSR):.0f}", f"{ctx.sim.X_ac_max:.2f}",
                 "-" if sel is None else f"{sel:.3f}",
+                f"{ctx.sim.t_end / 3600:.2f}", f"{ctx.sim.final_conversion:.1%}", ctx.sim.end_reason.replace("_", " "),
             ])
         out.append(_table(drows, [
             "V", "T [m]", "rpm", "Re", "P/V [W/m³]", "tip [m/s]", "blend [s]", "U [W/m²K]",
-            "UA [W/K]", "overheat [K]", "MTSR [°C]", "X_ac,max", "selectivity",
+            "UA [W/K]", "overheat [K]", "MTSR [°C]", "X_ac,max", "selectivity", "end [h]", "conversion", "ended",
         ]))
     return "\n".join(out)

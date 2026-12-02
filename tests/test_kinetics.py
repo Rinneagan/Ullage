@@ -27,7 +27,7 @@ def test_heat_release_integrates_to_reaction_enthalpy():
 
 
 def test_adiabatic_batch_reaches_adiabatic_rise():
-    recipe = make_recipe(reactions=[
+    recipe = make_recipe(completion=0.999999, reactions=[
         {"stoich": {"A": -1, "B": -1, "P": 1}, "k_ref": "1 L/mol/s", "T_ref": 50,
          "Ea": "50 kJ/mol", "dH": "-100 kJ/mol"}
     ])
@@ -112,6 +112,65 @@ def test_stoessel_worked_example_arithmetic():
     # Stoessel (2020), book p. 206: 80 °C + 0.25 x 176 K x 3000/2800 kg = 127 °C
     Tr, X_ac, dT_ad, m_final, m_now = 80.0, 0.25, 176.0, 3000.0, 2800.0
     assert Tr + X_ac * dT_ad * m_final / m_now == pytest.approx(127.1, abs=0.05)
+
+
+def test_batch_stops_when_reaction_completes():
+    recipe = make_recipe(reactions=[
+        {"stoich": {"A": -1, "B": -1, "P": 1}, "k_ref": "0.1 L/mol/s", "T_ref": 50,
+         "Ea": "50 kJ/mol", "dH": "-100 kJ/mol"}
+    ])  # kC0 = 0.1 /s -> 99 % conversion at t = 99 / 0.1 = 990 s, well inside the 2 h maximum
+    sim = simulate(recipe, KineticModel(recipe), V_final=1.0)
+    assert sim.end_reason == "complete" and sim.completed
+    assert sim.t_end == pytest.approx(990.0, rel=1e-3)
+    assert sim.final_conversion == pytest.approx(0.99, abs=1e-6)
+    assert "complete" in sim.status
+
+
+def test_slow_reaction_stops_at_time_limit():
+    recipe = make_recipe(reactions=[
+        {"stoich": {"A": -1, "B": -1, "P": 1}, "k_ref": "1e-4 L/mol/s", "T_ref": 50,
+         "Ea": "50 kJ/mol", "dH": "-100 kJ/mol"}
+    ])
+    sim = simulate(recipe, KineticModel(recipe), V_final=1.0)
+    assert sim.end_reason == "time_limit" and not sim.completed
+    assert sim.t_end == pytest.approx(recipe.hold_time)
+    assert sim.final_conversion < 0.99
+    assert "NOT complete" in sim.status
+
+
+def test_substoichiometric_feed_becomes_the_limiting_reactant():
+    # Only 0.8 equivalents of B are dosed: B, not A, limits the reaction and the batch completes on B.
+    recipe = make_recipe(
+        initial={"A": "1 mol/L"},
+        feed={"concentrations": {"B": "3.2 mol/L"}, "volume_fraction": 0.2, "dosing_time": "1 h"},
+        reactions=[{"stoich": {"A": -1, "B": -1, "P": 1}, "k_ref": "1 L/mol/s", "T_ref": 50,
+                    "Ea": "50 kJ/mol", "dH": "-100 kJ/mol"}],
+    )
+    sim = simulate(recipe, KineticModel(recipe), V_final=1.0)
+    assert sim.limiting == "B"
+    assert sim.end_reason == "complete"
+
+
+def test_reaction_stalls_when_side_reaction_uses_up_coreactant():
+    # 1.05 eq of B, but a fast consecutive side reaction P + B -> S also consumes B,
+    # so B runs out before A reaches 99 % conversion.
+    recipe = make_recipe(
+        initial={"A": "1 mol/L"},
+        feed={"concentrations": {"B": "4.2 mol/L"}, "volume_fraction": 0.2, "dosing_time": "1 h"},
+        reactions=[
+            {"stoich": {"A": -1, "B": -1, "P": 1}, "k_ref": "1 L/mol/s", "T_ref": 50,
+             "Ea": "50 kJ/mol", "dH": "-100 kJ/mol"},
+            {"stoich": {"P": -1, "B": -1, "S": 1}, "k_ref": "0.2 L/mol/s", "T_ref": 50,
+             "Ea": "50 kJ/mol", "dH": "-50 kJ/mol"},
+        ],
+    )
+    sim = simulate(recipe, KineticModel(recipe), V_final=1.0)
+    assert sim.limiting == "A"
+    assert sim.end_reason == "stalled"
+    assert sim.exhausted == "B"
+    assert sim.final_conversion < 0.99
+    assert sim.t_end < recipe.feed.dosing_time.nominal + recipe.hold_time
+    assert "B ran out" in sim.status
 
 
 def test_amounts_scale_linearly_with_volume():
