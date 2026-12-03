@@ -306,12 +306,14 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 | **v0.5** | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
 | **v1.0** | 14–16 | Docs, correlation table, benchmark dataset release, Zenodo DOI | Submission + JOSS paper |
 
-> **v0.4, T2 case (2026-12-02):** `cases/t2_mcmt/` is an open-data reconstruction of the 2007 T2
-> Laboratories runaway from the CSB report and the CCPS RAST case study. Ullage flags the process as
-> Stoessel class 5 from lab scale (independent of the assumed kinetics), reproduces the lab-vs-plant
-> cooling difference, and gives a time to runaway of 5.5–10 min against ~10 min observed. Gaps exposed:
-> no pressure/relief model, the decomposition is a T_D24 limit only, isothermal operation, assumed
-> kinetics (replace with Willey et al. 2011). See `cases/t2_mcmt/SOURCE.md`.
+> **v0.4, T2 case (2026-12-02):** `cases/t2_mcmt/` reconstructs the 2007 T2 Laboratories runaway
+> with the published kinetic model (Willey et al. 2011; Fogler 2020, Ex. 13-6) and the CSB record, plus
+> an open-data version with assumed kinetics. Ullage flags the process as Stoessel class 5 from lab scale
+> in both versions (T_D24 = 205 °C calculated from the decomposition kinetics vs. 199 °C CSB onset),
+> reproduces the published no-cooling runaway at 3.64 h vs. ~3.6 h, and reproduces the lab-vs-plant
+> cooling difference. Added for this case: `simulate(T_abort=..., stop_when_complete=False)` (freeze switch
+> as in Fogler Eq. E13-6.29) and `jacket.U` for a known overall coefficient. Remaining gaps: no
+> pressure/relief model, isothermal screen, partial jacket. See `cases/t2_mcmt/SOURCE.md`.
 >
 > **v0.3 as built (2026-12-02):** `src/ullage/uncertainty.py`. Latin-hypercube sampling of every input
 > with a distribution plus three model-uncertainty factors (heat transfer, power number, blend time;

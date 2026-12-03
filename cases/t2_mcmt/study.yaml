@@ -1,70 +1,74 @@
 # T2 Laboratories, Jacksonville FL, 19 Dec 2007: MCMT metalation step (validation case 1)
 #
-# Every value is either SOURCED (document + page) or ASSUMED (with the reason).
-# Full source notes and the observed outcome: cases/t2_mcmt/SOURCE.md
-#   [CSB]  US CSB, Investigation Report 2008-3-I-FL, T2 Laboratories (Sept 2009); printed page numbers
-#   [CCPS] AIChE/CCPS, "Risk Analysis Screening Tools (RAST) Case Study - T2 Industries" (Mar 2020); slide numbers
-# Kinetics are NOT in any open source. The fitted model (Willey, Fogler & Cutlip, Process Safety
-# Progress 30(1), 2011) should replace the assumed values below when available.
+# Kinetics and heat-transfer data from the published model:
+#   [F6]  H.S. Fogler, Elements of Chemical Reaction Engineering, 6th ed., Pearson (2020),
+#         Example 13-6 and Table E13-6.1 (coauthored with R.J. Willey and M.B. Cutlip;
+#         first published as Willey, Fogler & Cutlip, Process Safety Progress 30(1), 2011).
+#   [CSB] US CSB Investigation Report 2008-3-I-FL (Sept 2009), printed page numbers.
+#   [CCPS] AIChE/CCPS RAST case study, T2 Industries (Mar 2020), slide numbers.
+# Values marked ASSUMED are not given in any of these. Full notes: cases/t2_mcmt/SOURCE.md.
+# The earlier version with CCPS-assumed kinetics is kept as study_open_data.yaml.
 
-name: "T2 Laboratories MCMT metalation (2007 runaway) - open-data reconstruction"
+name: "T2 Laboratories MCMT metalation (2007 runaway) - published kinetics"
 description: >
-  Na + MCPD -> Na-MCPD + 1/2 H2 in diglyme, all reactants charged before heating. Kinetics are
-  CCPS screening assumptions, not measurements. Validation question: would Ullage have flagged this
-  process as critical before scale-up?
+  A + B -> C + 1/2 H2 (A = methylcyclopentadiene, B = sodium) in diglyme (S), with the sodium-catalysed
+  solvent decomposition S -> 3 H2 + misc. Kinetics, heats of reaction, heat capacity and UA from
+  Fogler (2020) Example 13-6 / Willey et al. (2011). Validation question: would Ullage have flagged
+  this process before scale-up?
 
 recipe:
-  T_process: 150 °C        # SOURCED [CCPS slide 15] RAST initial temperature; [CSB p.22] hot oil off at ~300 °F (149 °C)
-  MTT: 260 °C              # ASSUMED: closed reactor (pressure control 50 psig, rupture disk 400 psig [CSB p.19]); temperature
-                           #   at the relief set pressure not reported. Any value above T_D24 gives class 5, below gives class 4.
-  system: closed
+  T_process: 422 K         # SOURCED [F6]: reactor heated to about 422 K (300 °F), then heating turned off
+  MTT: 260 °C              # ASSUMED: closed reactor; temperature at the 28.2 atm (400 psig) rupture disk not given
+  system: closed           # [F6]/[CSB p.19]: pressure control at 4.4 atm abs (50 psig), rupture disk 28.2 atm abs
   completion: 0.99
   hold_time: 8 h
   properties:
-    rho: 840 kg/m3         # SOURCED [CCPS slide 15] 0.84 g per ml of reaction mixture
-    cp: 2544 J/kg/K        # DERIVED: 217 J/g / 85.3 K, consistent with [CCPS slide 15] max adiabatic 235.3 °C from 150 °C
-    mu: 0.5 mPa*s          # ASSUMED: diglyme-rich organic liquid at 150 °C
-    k: 0.13 W/m/K          # ASSUMED: typical organic liquid
-  initial:                 # SOURCED [CSB p.59, Table 4, Run 6 = T2 recipe]: Na 10.59 wt%, MCPD dimer 43.55 wt%
-    Na: 3869 mol/m3        #   0.1059 x 840 kg/m3 / 22.99 g/mol
-    MCPD: 4565 mol/m3      #   0.4355 x 840 kg/m3 / 80.13 g/mol (dimer splits into two monomers)
+    rho: 840 kg/m3         # SOURCED [CCPS slide 15]
+    cp: 3750 J/kg/K        # DERIVED: [F6] sum(N_j Cp_j) = 1.26e7 J/K over V0 = 4000 dm3 -> 3.15e6 J/m3/K, / 840 kg/m3
+    mu: 0.5 mPa*s          # ASSUMED
+    k: 0.13 W/m/K          # ASSUMED
+  initial:                 # SOURCED [F6]: concentrations at the end of heating, 422 K
+    MCPD: 4.3 mol/L        # A
+    Na: 5.1 mol/L          # B
+    diglyme: 3.0 mol/L     # S
   reactions:
-    - name: metalation
-      stoich: {Na: -1, MCPD: -1, NaMCPD: 1}   # hydrogen is vented and not tracked
-      orders: {Na: 1}      # ASSUMED first order, as in the [CCPS slide 15] RAST screening
-      k_ref: {dist: lognormal, median: 3.91e-5 1/s, gsd: 2.0}
-                           # ASSUMED from [CCPS slide 15]: 0.2 °C/min self-heating assumed at 150 °C -> k = (0.2/60)/85.3 K;
-                           #   factor-2 uncertainty because it is an assumption, not a measurement
-      T_ref: 150 °C
-      Ea: {dist: uniform, low: 25 kcal/mol, high: 30 kcal/mol}   # ASSUMED [CCPS slide 15] "typical 25 to 30 kcal/gmole"
-      dH: -47.1 kJ/mol     # SOURCED [CCPS slide 15] -217 J/g mixture ("known"), per mol Na: -217e3 x 840 / 3869
-  decomposition:
-    T_D24: 199 °C          # SOURCED as an upper bound [CSB p.25, p.55, p.58]: sodium-diglyme exotherm observed above 390 °F
-                           #   (198.9 °C) in screening tests. True T_D24 is lower than a screening onset, so this is
-                           #   NON-conservative: it makes the process look safer than it was.
+    - name: metalation     # [F6] Reaction 1: -r1A = k1A CA CB, k1A = 4e14 exp(-128000/RT) dm3/mol/h (R = 8.31)
+      stoich: {MCPD: -1, Na: -1, NaMCPD: 1}
+      k_ref: 1.5627e-8 m3/mol/s   # = 0.05626 dm3/mol/h at 422 K (book table: 0.0562573)
+      T_ref: 422 K
+      Ea: 128 kJ/mol
+      dH: -45.4 kJ/mol     # [F6] DHRx1A = -45400 J/mol
+    - name: diglyme decomposition  # [F6] Reaction 2: -r2S = k2S CS, k2S = 1e84 exp(-800000/RT) 1/h
+      stoich: {diglyme: -1, decomposition_products: 1}   # 3 H2 + misc; gases vented, not tracked
+      k_ref: 3.0737e-9 1/s # = 1.107e-5 1/h at 470 K, where [F6] says the reaction begins to proceed
+      T_ref: 470 K
+      Ea: 800 kJ/mol
+      dH: -320 kJ/mol      # [F6] DHRx2S = -3.2e5 J/mol diglyme
+  decomposition:           # T_D24 computed by Ullage from the same decomposition kinetics (zero-order TMR_ad)
+    q_ref: 0.003513 W/kg   # k2S(470 K) x 3000 mol/m3 x 320 kJ/mol / 840 kg/m3
+    T_ref: 470 K
+    Ea: 800 kJ/mol
 
-lab:                       # [CSB p.17, p.26]: ~110 test batches in a 1-litre glass reactor; it "did not require cooling"
+lab:                       # [CSB p.17, p.26]: ~110 test batches in a 1-litre glass reactor, "did not require cooling"
   V_working: 1 L
-  N: 400 rpm               # ASSUMED (not reported)
+  N: 400 rpm               # ASSUMED
   H_over_T: 1.0
-  impeller: {type: pitched_blade, D_over_T: 0.4}   # ASSUMED (not reported)
-  jacket:                  # ASSUMED: no active cooling, only heat loss to ambient through glass
+  impeller: {type: pitched_blade, D_over_T: 0.4}   # ASSUMED
+  jacket:                  # ASSUMED: no active cooling, heat loss to ambient through glass
     T_coolant_min: 25 °C
-    h_jacket: 10 W/m2/K    # natural convection to air
+    h_jacket: 10 W/m2/K
     wall_thickness: 3 mm
     wall_k: 1.0 W/m/K
 
 plant:
-  scales: [100 L, 1 m3, 6.5 m3]  # 6.5 m3 ASSUMED working volume (~70 % fill) of the 2,450-gallon (9.27 m3) reactor [CSB p.17]
+  scales: [100 L, 1 m3, 4 m3]   # 4 m3 SOURCED [F6]: liquid volume V0 = 4000 dm3 in the 2,450-gal reactor
   scaleup_rule: constant_P_per_V
   vessel:
     H_over_T: 1.0
-    impeller: {type: pitched_blade, D_over_T: 0.4}   # ASSUMED (agitator type not reported)
-    jacket:                # SOURCED [CSB p.19]: city water injected into the jacket and allowed to boil, steam vented to
-      T_coolant_min: 100 °C  #   atmosphere -> coolant at ~100 °C. Jacket covers the lower 3/4 only (not modelled: full jacket assumed).
-      h_jacket: {dist: lognormal, median: 2000 W/m2/K, gsd: 1.5}   # ASSUMED: boiling water in a jacket
-      wall_thickness: 25 mm  # ASSUMED: thick-walled high-pressure vessel (built 1962 for 1,200 psig [CSB p.19])
-      wall_k: 16 W/m/K
+    impeller: {type: pitched_blade, D_over_T: 0.4}   # ASSUMED
+    jacket:
+      T_coolant_min: 373.15 K   # SOURCED [F6]: boiling water in the jacket as heat sink, Ta = 373.15 K
+      U: 66.19 W/m2/K           # DERIVED so that UA = 2.77e6 J/h/K [F6] at 4 m3 in Ullage's geometry (A = 11.62 m2)
 
 uncertainty:
   samples: 200

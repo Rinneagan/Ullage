@@ -210,8 +210,8 @@ def batch_chart(ctx: ScaleContext) -> go.Figure:
     fig.add_trace(go.Scatter(x=t, y=sim.conversion, name=f"Conversion of {sim.limiting}",
                              line=dict(color=OK, width=2, dash="dot")), 3, 1)
     fig.add_hline(y=sim.target_conversion, line_color=OK, line_dash="dash", line_width=1, row=3, col=1)
-    end_color = {"complete": OK, "stalled": WARN, "time_limit": FAIL}[sim.end_reason]
-    end_text = {"complete": "complete", "stalled": "stalled", "time_limit": "time limit"}[sim.end_reason]
+    end_color = {"complete": OK, "stalled": WARN, "time_limit": FAIL, "runaway": FAIL}[sim.end_reason]
+    end_text = {"complete": "complete", "stalled": "stalled", "time_limit": "time limit", "runaway": "runaway"}[sim.end_reason]
     for row in (1, 2, 3):
         fig.add_vline(x=sim.t_end / 3600, line_color=end_color, line_dash="dash", row=row, col=1)
     fig.add_annotation(x=sim.t_end / 3600, y=1.02, xref="x3", yref="y3", text=f"batch end: {end_text}",

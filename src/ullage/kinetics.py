@@ -26,6 +26,7 @@ from typing import Callable, Literal
 
 import numpy as np
 from scipy.integrate import solve_ivp
+from scipy.optimize import brentq
 
 from ullage.schema import Recipe
 
@@ -126,7 +127,7 @@ class SimResult:
     t_complete: float | None  # s, when the target was reached; None if it never was
     t_dose: float  # s, end of dosing (0 for batch)
     max_hold: float  # s, longest hold allowed after dosing
-    end_reason: str = "complete"  # "complete" | "stalled" | "time_limit"
+    end_reason: str = "complete"  # "complete" | "stalled" | "time_limit" | "runaway"
     exhausted: str | None = None  # a co-reactant that ran out, if any
 
     @property
@@ -147,6 +148,9 @@ class SimResult:
         h = self.t_end / 3600
         if self.end_reason == "complete":
             return f"Reaction complete: {self.target_conversion:.0%} of {self.limiting} converted at t = {h:.2f} h."
+        if self.end_reason == "runaway":
+            return (f"RUNAWAY: the batch reached the abort temperature at t = {h:.2f} h "
+                    f"({self.final_conversion:.1%} of {self.limiting} converted).")
         if self.end_reason == "stalled":
             why = (f"{self.exhausted} ran out (used up by side reactions)" if self.exhausted
                    else "the reaction effectively stopped")
@@ -195,10 +199,17 @@ def simulate(
     T_jacket_max: float | None = None,
     gain: float = 5.0,
     T_boil: float | None = None,
+    T_abort: float | None = None,
+    stop_when_complete: bool = True,
 ) -> SimResult:
     """Simulate one batch in a vessel of final working volume ``V_final`` (m³).
 
     ``T_boil``: boiling point of an open vessel; ``None`` for a closed vessel (no cap).
+    ``T_abort``: stop the simulation if the batch reaches this temperature (end reason
+    "runaway"), e.g. the temperature at which the vessel is taken to fail.
+    ``stop_when_complete``: end the batch when the main reaction completes or stalls (normal
+    screening). Set False to keep simulating secondary reactions, e.g. to test whether a
+    decomposition runs away after the main reaction has finished.
     """
     if mode == "cooling_limited" and (UA is None or T_jacket_min is None):
         raise ValueError("cooling_limited mode needs UA(V) and T_jacket_min")
@@ -232,6 +243,10 @@ def simulate(
 
     def rhs(t: float, y: np.ndarray, dosing: bool) -> np.ndarray:
         n, V, T = y[:ns], y[ns], y[ns + 1]
+        if T_abort is not None and T >= T_abort:
+            # Freeze the state once the abort temperature is reached (the "switch" of
+            # Fogler 2020, Eq. E13-6.29). This keeps a violent runaway numerically stable.
+            return np.zeros_like(y)
         r = model.rates(n / V, T)
         dn = V * (model.nu.T @ r)
         Q_rx = V * float(np.dot(-model.dH, r))
@@ -279,39 +294,65 @@ def simulate(
     stalled.terminal = True  # type: ignore[attr-defined]
     stalled.direction = -1  # type: ignore[attr-defined]
 
+    def runaway_time(sol) -> float | None:
+        """First time the (frozen-at-T_abort) solution reaches T_abort, refined on the dense output."""
+        if T_abort is None:
+            return None
+        hits = np.where(sol.y[ns + 1] >= T_abort - 1e-9)[0]
+        if not hits.size:
+            return None
+        j = int(hits[0])
+        if j == 0:
+            return float(sol.t[0])
+        f = lambda tt: float(sol.sol(tt)[ns + 1]) - T_abort  # noqa: E731
+        lo, hi = float(sol.t[j - 1]), float(sol.t[j])
+        return brentq(f, lo, hi, xtol=1e-6) if f(lo) < 0 < f(hi) else hi
+
     y = np.concatenate([n0, [V0, T_p]])
     ts, ys, dosing_flags = [], [], []
+    t_complete: float | None = None
+    end_reason = "complete"
+    ran_away = False
     if feed:
         sol = solve_ivp(
             rhs, (0.0, t_dose), y, method="LSODA", args=(True,), rtol=1e-7, atol=atol,
-            t_eval=np.linspace(0.0, t_dose, 401), max_step=t_dose / MIN_STEPS_PER_PHASE,
+            dense_output=True, max_step=t_dose / MIN_STEPS_PER_PHASE,
         )
         if not sol.success:
             raise RuntimeError(f"Reactor simulation failed during dosing: {sol.message}")
-        ts.append(sol.t)
-        ys.append(sol.y)
-        dosing_flags.append(np.full(sol.t.size, True))
-        y = sol.y[:, -1]
+        t_run = runaway_time(sol)
+        t_stop = t_run if t_run is not None else t_dose
+        t_grid = np.linspace(0.0, t_stop, 401)
+        ts.append(t_grid)
+        ys.append(sol.sol(t_grid))
+        dosing_flags.append(np.full(t_grid.size, True))
+        y = ys[-1][:, -1]
+        if t_run is not None:
+            ran_away, end_reason = True, "runaway"
 
     t0 = t_dose
-    t_complete: float | None = None
-    end_reason = "complete"
-    if conversion(y) >= target:
+    if ran_away:
+        pass
+    elif stop_when_complete and conversion(y) >= target:
         t_complete = t0
-    elif conversion_rate(y) * 3600.0 < STALL_RATE_PER_HOUR and ts:
+    elif stop_when_complete and conversion_rate(y) * 3600.0 < STALL_RATE_PER_HOUR and ts:
         end_reason = "stalled"  # already stopped by the end of dosing
     else:
         t_max = t0 + recipe.hold_time
         sol = solve_ivp(
             rhs, (t0, t_max), y, method="LSODA", args=(False,), rtol=1e-7, atol=atol,
-            events=(complete, stalled), dense_output=True, max_step=(t_max - t0) / MIN_STEPS_PER_PHASE,
+            events=(complete, stalled) if stop_when_complete else None,
+            dense_output=True, max_step=(t_max - t0) / MIN_STEPS_PER_PHASE,
         )
         if not sol.success:
             raise RuntimeError(f"Reactor simulation failed after dosing: {sol.message}")
         t_end = float(sol.t[-1])
-        if sol.t_events[0].size:
+        t_run = runaway_time(sol)
+        if t_run is not None:
+            end_reason, t_end = "runaway", t_run
+        elif stop_when_complete and sol.t_events[0].size:
             t_complete = t_end = float(sol.t_events[0][0])
-        elif sol.t_events[1].size:
+        elif stop_when_complete and sol.t_events[1].size:
             end_reason, t_end = "stalled", float(sol.t_events[1][0])
         else:
             end_reason = "time_limit"

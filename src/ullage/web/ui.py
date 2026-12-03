@@ -360,7 +360,8 @@ def page_simulator() -> None:
             st.markdown("**How the batch ends**")
             show = {"complete": (st.success, ":material/check_circle:"),
                     "stalled": (st.warning, ":material/pause_circle:"),
-                    "time_limit": (st.error, ":material/timer_off:")}[sim.end_reason]
+                    "time_limit": (st.error, ":material/timer_off:"),
+                    "runaway": (st.error, ":material/local_fire_department:")}[sim.end_reason]
             show[0](sim.status, icon=show[1])
             st.caption(f"The batch ends at {sim.target_conversion:.0%} conversion of the limiting reactant, when the "
                        f"reaction stops, or {sim.max_hold / 3600:.2g} h after dosing, whichever comes first "

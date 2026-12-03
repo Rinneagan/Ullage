@@ -241,6 +241,7 @@ const END = {
   complete: { icon: "✔", label: "Reaction complete", color: "var(--ok)" },
   stalled: { icon: "■", label: "Reaction stalled", color: "var(--warn)" },
   time_limit: { icon: "⏱", label: "Not complete (time limit)", color: "var(--fail)" },
+  runaway: { icon: "⚠", label: "RUNAWAY", color: "var(--fail)" },
 };
 const visRev = Math.max(0.25, Math.min(2.5, M.rpm / 180));
 $("note").textContent = `Impeller rotation shown slowed for visibility (real speed N = ${Math.round(M.rpm)} min⁻¹). ` +

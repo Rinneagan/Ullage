@@ -83,9 +83,12 @@ class ScaleContext:
             self.h_inside = inside_film_coefficient(
                 self.agitation.Re, Pr, props.k, self.geom.T, self.design.impeller.type, self.design.impeller.C_h
             ) * study.uncertainty.heat_transfer_factor.nominal
-            self.U = overall_U(
-                self.h_inside, jacket.h_jacket.nominal, jacket.wall_thickness, jacket.wall_k, jacket.fouling
-            )
+            if jacket.U is not None:  # known overall coefficient overrides the correlations
+                self.U = jacket.U
+            else:
+                self.U = overall_U(
+                    self.h_inside, jacket.h_jacket.nominal, jacket.wall_thickness, jacket.wall_k, jacket.fouling
+                )
         self.warnings = list(dict.fromkeys(warnings))
 
     # -- agitation scale-up ------------------------------------------------- #

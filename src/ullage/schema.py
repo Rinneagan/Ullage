@@ -220,6 +220,9 @@ class Jacket(_Model):
     wall_thickness: _fixed("m") = 0.010
     wall_k: _fixed("W/m/K") = 16.0
     fouling: _fixed("m**2*K/W") = 2.0e-4
+    # Known overall coefficient (measured, vendor or published). When set it replaces the
+    # film-coefficient correlations and the wall/fouling/jacket-side terms above.
+    U: _fixed("W/m**2/K") | None = Field(default=None, gt=0)
 
 
 class VesselDesign(_Model):

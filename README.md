@@ -87,7 +87,7 @@ Any key parameter can carry uncertainty, for example
 
 | Case | What happened | Ullage result | Details |
 |---|---|---|---|
-| T2 Laboratories, 2007 | Runaway after cooling failure; 4 deaths | Flagged Stoessel class 5 from lab scale; time to runaway and lab-vs-plant cooling consistent with the CSB record | [cases/t2_mcmt/SOURCE.md](cases/t2_mcmt/SOURCE.md) |
+| T2 Laboratories, 2007 | Runaway after cooling failure; 4 deaths | With the published kinetic model (Willey et al. 2011; Fogler 2020, Ex. 13-6): flagged Stoessel class 5 from lab scale; reproduces the published no-cooling runaway time (3.64 h vs. ~3.6 h); lab-vs-plant cooling consistent with the CSB record | [cases/t2_mcmt/SOURCE.md](cases/t2_mcmt/SOURCE.md) |
 
 ## Project documents
 

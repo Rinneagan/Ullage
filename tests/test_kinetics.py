@@ -173,6 +173,31 @@ def test_reaction_stalls_when_side_reaction_uses_up_coreactant():
     assert "B ran out" in sim.status
 
 
+def test_runaway_stop_and_running_past_completion():
+    recipe = _fast_adiabatic()  # adiabatic: 50 °C + 25 K = 75 °C
+    model = KineticModel(recipe)
+    hot = simulate(recipe, model, V_final=1.0, mode="cooling_limited", UA=lambda V: 1e-12,
+                   T_jacket_min=273.15, T_abort=333.15)  # abort at 60 °C, before the 75 °C plateau
+    assert hot.end_reason == "runaway" and "RUNAWAY" in hot.status
+    assert hot.T.max() == pytest.approx(333.15, abs=0.05)
+    cool = simulate(recipe, model, V_final=1.0, mode="cooling_limited", UA=lambda V: 1e-12,
+                    T_jacket_min=273.15, T_abort=400.0, stop_when_complete=False)
+    assert cool.end_reason == "time_limit"  # never reaches 400 K; runs the full hold
+    assert cool.t_end == pytest.approx(recipe.hold_time)
+
+
+def test_known_jacket_U_overrides_correlations():
+    from ullage.context import Analysis, ScaleContext
+    from ullage.schema import Study
+    import yaml
+    from conftest import EXAMPLE
+
+    data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    data["plant"]["vessel"]["jacket"]["U"] = "123 W/m2/K"
+    ctx = ScaleContext(Analysis(Study.model_validate(data)), 4.0)
+    assert ctx.U == pytest.approx(123.0)
+
+
 def test_amounts_scale_linearly_with_volume():
     recipe = _semibatch("1e-2 L/mol/s")
     model = KineticModel(recipe)
