@@ -61,3 +61,21 @@ def test_plant_scale_must_exceed_lab():
     data["plant"]["scales"] = ["0.5 L"]
     with pytest.raises(ValidationError, match="larger than the lab"):
         Study.model_validate(data)
+
+
+@pytest.mark.parametrize("bad", [None, True, [40, 50], {"x": 1}])
+def test_unreadable_values_are_validation_errors_not_crashes(example_study, bad):
+    # Regression: parse raised TypeError, which pydantic does not catch, so a blank value
+    # (e.g. "T_process:" in YAML) crashed the CLI and the web app instead of being reported.
+    data = example_study.model_dump()
+    data["recipe"]["T_process"] = bad
+    with pytest.raises(ValidationError, match="T_process"):
+        Study.model_validate(data)
+
+
+def test_optional_quantity_may_be_left_blank():
+    import yaml
+
+    data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    data["plant"]["vessel"]["jacket"]["T_coolant_max"] = None
+    assert Study.model_validate(data).plant.vessel.jacket.T_coolant_max is None

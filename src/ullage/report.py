@@ -134,6 +134,9 @@ def text_report(scan: ScanResult, detail: bool = False) -> str:
     for series in scan.results.values():
         for r in series:
             warnings.extend(r.warnings)
+    for by_mode in scan.vessel_results.values():  # actual vessels can raise their own warnings
+        for r in by_mode.values():
+            warnings.extend(r.warnings)
     warnings = list(dict.fromkeys(warnings))
     if warnings:
         out.append("")

@@ -93,3 +93,45 @@ def test_constant_tip_speed_rule(example_study):
     scan = run_study(example_study)
     lab_tip = scan.analysis.lab.agitation.tip_speed
     assert all(math.isclose(c.agitation.tip_speed, lab_tip, rel_tol=1e-9) for c in scan.contexts.values())
+
+
+def test_reflux_process_held_by_its_jacket_does_not_boil(example_study):
+    # Regression: an open batch run at its boiling point (T_process = MTT) showed ~1e-10 W of
+    # round-off "boiling", so F1 failed at lab scale although the jacket coped (66 % of capacity).
+    recipe = example_study.recipe
+    recipe.MTT = recipe.T_process
+    recipe.feed = recipe.feed.model_copy(
+        update={"dosing_time": recipe.feed.dosing_time.model_copy(update={"nominal": 6 * 3600.0})}
+    )
+    scan = run_study(example_study)
+    assert not any(c.sim.boiled for c in scan.contexts.values())
+    assert scan.critical["F1"].status == "none"
+    assert all(r.verdict != "FAIL" for r in scan.results["F1"])
+
+
+def test_stoessel_class_3_warns_and_is_not_a_critical_scale(example_study):
+    # Regression: class 3 (MTT < MTSR < T_D24) is a WARN, but its margin was MTT - MTSR < 0,
+    # so the report said "fails at lab scale" next to WARN verdicts.
+    from ullage.schema import Decomposition
+
+    mtsr = run_study(example_study).at("F2", example_study.lab.V_working).quantities["MTSR_K"]
+    example_study.recipe.MTT = mtsr - 5.0
+    example_study.recipe.decomposition = Decomposition(T_D24=f"{mtsr + 40.0} K")
+    scan = run_study(example_study)
+    assert {r.quantities["class"] for r in scan.results["F2"]} == {3}
+    assert {r.verdict for r in scan.results["F2"]} == {"WARN"}
+    assert all(r.margin >= 0 for r in scan.results["F2"])
+    assert scan.critical["F2"].status == "none"
+    assert "fails at lab scale" not in next(l for l in text_report(scan).splitlines() if l.startswith("F2"))
+
+
+def test_stoessel_margin_sign_follows_the_accepted_class(example_study):
+    from ullage.schema import Decomposition
+
+    # Class 2 (MTSR < T_D24 < MTT) is a failure only when the accepted class is 1.
+    example_study.recipe.decomposition = Decomposition(T_D24=70)
+    example_study.criteria.stoessel_max_class = 1
+    scan = run_study(example_study)
+    lab = scan.results["F2"][0]
+    assert lab.quantities["class"] == 2 and lab.verdict == "FAIL" and lab.margin < 0
+    assert scan.critical["F2"].status == "lab"

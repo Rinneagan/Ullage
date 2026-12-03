@@ -75,3 +75,28 @@ def test_monte_carlo_reports_vessels():
     for m in mc.mode_ids:
         assert 0.0 <= mc.p_fail_vessel(m, "R1") <= 1.0
     assert "P(fail) in the actual vessels" in mc_report(mc)
+
+
+def test_report_lists_warnings_raised_only_by_an_actual_vessel():
+    # Regression: the text report collected warnings from the similar family only.
+    s = _study([{"name": "odd", "V": "5 m3", "T": "1.8 m", "N": 1, "impeller": {"type": "rushton", "D_over_T": 0.4}}])
+    scan = run_study(s)
+    family = {w for rs in scan.results.values() for r in rs for w in r.warnings}
+    own = {w for r in scan.vessel_results["odd"].values() for w in r.warnings} - family
+    assert own  # e.g. the Rushton power number outside its fitted Re range
+    report = text_report(scan)
+    assert all(w in report for w in own)
+
+
+def test_vessel_jacket_uncertainty_has_its_own_label():
+    # Regression: a vessel's jacket h and plant.vessel's were both labelled "plant jacket h".
+    from ullage.uncertainty import uncertain_inputs
+
+    data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    h = {"dist": "lognormal", "median": "1000 W/m2/K", "gsd": 1.5}
+    data["plant"]["vessel"]["jacket"]["h_jacket"] = h
+    data["plant"]["vessels"] = [{"name": "R-1", "V": "5 m3", "T": "1.8 m",
+                                 "jacket": {**data["plant"]["vessel"]["jacket"], "h_jacket": h}}]
+    labels = [i.label for i in uncertain_inputs(Study.model_validate(data))]
+    assert "plant jacket h" in labels and "jacket h (R-1)" in labels
+    assert len(labels) == len(set(labels))

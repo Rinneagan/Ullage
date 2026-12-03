@@ -35,6 +35,9 @@ STALL_RATE_PER_HOUR = 1e-3  # below 0.1 % conversion per hour, the reaction is t
 MIN_STEPS_PER_PHASE = 50  # solver takes at least this many steps per phase (it adapts below that)
 ABORT_RAMP_K = 1.0  # K above T_abort over which the equations are switched off (numerical only)
 BOIL_RAMP_K = 0.05  # K below T_boil over which surplus heat shifts from heating to boiling (numerical only)
+# Evaporation below this fraction of the peak heat flow is solver round-off, not boiling: a batch
+# held at T_boil by its jacket (a process run at reflux) otherwise shows ~1e-10 W of "boiling".
+BOIL_MIN_FRACTION = 1e-6
 
 
 class KineticModel:
@@ -408,6 +411,8 @@ def simulate(
         Q_cool = ua * (T - T_j)
         if T_boil is not None:
             Q_evap = np.maximum(Q_rx + Q_sens - Q_cool, 0.0) * (1.0 - heating_fraction(T))
+            Q_ref = max(float(np.max(np.abs(Q_rx))), float(np.max(np.abs(Q_cool))), 1e-30)
+            Q_evap[Q_evap < BOIL_MIN_FRACTION * Q_ref] = 0.0
     rate_key = np.maximum(-model.nu[:, k], 0.0) @ r
     valid = (C[k] > 1e-9 * (n_key_total / V_final)) & (rate_key > 0)
     tau = np.full_like(t, np.inf)

@@ -306,6 +306,14 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 | **v0.5** | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
 | **v1.0** | 14–16 | Docs, correlation table, benchmark dataset release, Zenodo DOI | Submission + JOSS paper |
 
+> **Fixes (2026-12-03), methods-relevant:** (1) The F2 margin is now the headroom of MTSR below T_D24
+> (K), with its sign tied to the verdict (negative ⇔ FAIL). It was min(MTT, T_D24) − MTSR, which is
+> negative for class 3 (a WARN), so a class-3 process was reported as failing at lab scale. Verdicts
+> are unchanged. (2) Boiling is flagged only above 10⁻⁶ of the peak heat flow: a process run at reflux
+> (T_process = MTT) showed round-off "boiling" and failed F1 at lab scale. (3) Unreadable inputs are
+> validation errors, not crashes; warnings from actual vessels reach the report; Monte Carlo labels are
+> unique. T2 and Morton results unchanged.
+>
 > **Actual vessel lists (2026-12-03):** `plant.vessels` screens named vessels with their own diameter,
 > batch volume, jacket height and (optionally) fixed agitator speed, impeller and jacket, next to the
 > geometrically similar family that defines the critical scale. Reported in the text report, the Monte

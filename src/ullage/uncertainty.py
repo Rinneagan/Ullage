@@ -80,14 +80,21 @@ def _label(study: Study, path: tuple) -> str:
     if path[:2] == ("recipe", "feed"):
         return path[-1].replace("_", " ")
     if path[-2:] == ("jacket", "h_jacket"):
+        if path[:2] == ("plant", "vessels"):
+            return f"jacket h ({study.plant.vessels[path[2]].name})"
         return f"{'lab' if path[0] == 'lab' else 'plant'} jacket h"
     return ".".join(map(str, path))
 
 
 def uncertain_inputs(study: Study) -> list[UncertainInput]:
-    """All inputs that carry a distribution, with readable labels."""
+    """All inputs that carry a distribution, with readable, unique labels."""
     found = [(p, u) for p, u in _walk(study, ()) if u.dist != "fixed"]
-    return [UncertainInput(p, _label(study, p), u) for p, u in found]
+    labels = [_label(study, p) for p, _ in found]
+    # Two inputs must never share a label (e.g. two reactions with the same name): the
+    # sensitivity table would show rows that cannot be told apart. Fall back to the path.
+    labels = [lab if labels.count(lab) == 1 else f"{lab} [{'.'.join(map(str, p))}]"
+              for lab, (p, _) in zip(labels, found)]
+    return [UncertainInput(p, lab, u) for lab, (p, u) in zip(labels, found)]
 
 
 def _ppf(u: Uncertain, q: np.ndarray) -> np.ndarray:

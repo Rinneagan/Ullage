@@ -108,7 +108,6 @@ def _stoessel(ctx: ScaleContext) -> FailureResult:
     sim = ctx.sim
     MTSR, MTT, T_D24 = sim.MTSR, recipe.MTT, ctx.analysis.T_D24
     cls = stoessel_class(MTSR, MTT, T_D24)
-    margin = min(MTT, T_D24) - MTSR  # K of headroom before MTT or T_D24 is reached
     td24_headroom = T_D24 - MTSR
     thin_margin = cls <= crit.stoessel_max_class and td24_headroom < crit.td24_margin_warn
     if cls <= crit.stoessel_max_class:
@@ -117,6 +116,14 @@ def _stoessel(ctx: ScaleContext) -> FailureResult:
         verdict = "WARN"
     else:
         verdict = "FAIL"
+    # Margin: K of headroom before MTSR reaches T_D24, the boundary between the passing classes
+    # (1-3) and the failing ones (4-5). Its sign must agree with the verdict, since the critical
+    # scale is where the margin turns negative: class 3 (MTT < MTSR < T_D24) is a WARN, not a failure.
+    margin = td24_headroom
+    if verdict == "FAIL" and not margin < 0:
+        margin = -1e-6  # fails without reaching T_D24 (class 2 with stoessel_max_class 1)
+    elif verdict != "FAIL" and margin < 0:
+        margin = 0.0  # past T_D24 but within the accepted class (stoessel_max_class 4 or 5)
     td24_text = "unknown (no decomposition data)" if math.isinf(T_D24) else f"{to_celsius(T_D24):.0f} °C"
     explanation = (
         f"Class {cls}: if cooling fails at the worst moment, the batch reaches MTSR "
@@ -188,7 +195,7 @@ def _accumulation(ctx: ScaleContext) -> FailureResult:
 
 MODES: list[FailureMode] = [
     FailureMode("F1", "Heat removal", "1 - heat/cooling ratio", lambda a: True, _heat_removal),
-    FailureMode("F2", "Thermal runaway (Stoessel)", "K below min(MTT, T_D24)", lambda a: True, _stoessel),
+    FailureMode("F2", "Thermal runaway (Stoessel)", "K of MTSR below T_D24", lambda a: True, _stoessel),
     FailureMode("F3", "Macromixing", "log10(t_half / (8 x blend time))", lambda a: True, _macromixing),
     FailureMode(
         "F8", "Feed accumulation", "fail limit - X_ac,max",

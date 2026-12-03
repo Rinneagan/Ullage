@@ -37,9 +37,12 @@ def parse(value: object, si_unit: str, bare_unit: str | None = None) -> float:
 
     ``si_unit="base"`` converts to pint base units, for quantities whose
     dimensions vary (such as rate constants of different reaction orders).
+
+    Raises ValueError for anything unreadable (never TypeError): pydantic turns a ValueError
+    into a readable validation error, but lets a TypeError escape as a crash.
     """
     if isinstance(value, bool):
-        raise TypeError(f"Expected a quantity, got {value!r}")
+        raise ValueError(f"Expected a quantity, got {value!r}")
     if isinstance(value, (int, float)):
         if bare_unit is None or si_unit == "base" or bare_unit == si_unit:
             return float(value)
@@ -60,7 +63,7 @@ def parse(value: object, si_unit: str, bare_unit: str | None = None) -> float:
             raise ValueError(f"{value!r} has the wrong kind of unit (expected {si_unit})") from exc
         except pint.errors.UndefinedUnitError as exc:
             raise ValueError(f"Unknown unit in {value!r}") from exc
-    raise TypeError(f"Expected a number or a string with units, got {value!r}")
+    raise ValueError(f"Expected a number or a string with units, got {value!r}")
 
 
 def format_volume(V: float) -> str:

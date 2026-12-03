@@ -91,7 +91,7 @@ def _critical_scale(mode: FailureMode, series: list[FailureResult], context) -> 
         if prev.margin >= 0 > cur.margin:
             def g(logV: float) -> float:
                 m = mode.evaluate(context(10.0**logV)).margin
-                return m if math.isfinite(m) else -1e9
+                return m if math.isfinite(m) else math.copysign(1e9, m)
 
             lo, hi = math.log10(prev.V), math.log10(cur.V)
             try:
