@@ -115,6 +115,17 @@ def test_quick_edit_changes_result():
     assert first[0] == "No failure"  # F1: 6 h dosing removes the heat problem
 
 
+def test_overview_lists_actual_vessels():
+    at = _run_page("overview")
+    assert not any(s.value == "Your actual vessels" for s in at.subheader)  # example has none
+    next(s for s in at.selectbox if s.label == "Example study").set_value("morton_y96").run()
+    assert not at.exception, at.exception
+    assert any(s.value == "Your actual vessels" for s in at.subheader)
+    vessels = at.dataframe[0].value
+    assert list(vessels["Vessel"]) == ["1000-gal kettle", "K-7 (2000 gal)"]
+    assert list(vessels["F2"]) == ["FAIL", "FAIL"]
+
+
 def test_inputs_live_in_toolbar_not_sidebar():
     at = _run_page("overview")
     assert len(at.sidebar.children) == 0

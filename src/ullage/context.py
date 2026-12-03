@@ -12,10 +12,10 @@ from ullage.correlations import collect_warnings, suppress_warnings
 from ullage.correlations.blending import blend_time
 from ullage.correlations.heat_transfer import inside_film_coefficient, overall_U
 from ullage.correlations.power import power, power_number, reynolds
-from ullage.geometry import Geometry, vessel_geometry
+from ullage.geometry import Geometry, actual_geometry, vessel_geometry
 from ullage.kinetics import KineticModel, SimResult, simulate
 from ullage.safety import td24
-from ullage.schema import Study, VesselDesign
+from ullage.schema import PlantVessel, Study, VesselDesign
 
 
 class Analysis:
@@ -65,18 +65,37 @@ def _solve_speed(f, target: float) -> float:
 
 
 class ScaleContext:
-    def __init__(self, analysis: Analysis, V: float):
+    """One vessel: a member of the geometrically similar family at volume ``V``, or, with
+    ``vessel``, an actual plant vessel holding ``vessel.V``."""
+
+    def __init__(self, analysis: Analysis, V: float, vessel: PlantVessel | None = None):
         study = analysis.study
         self.analysis = analysis
         self.study = study
+        self.vessel = vessel
+        if vessel is not None:
+            V = vessel.V
         self.V = V
-        self.is_lab = V <= study.lab.V_working * (1 + 1e-9)
-        self.design: VesselDesign = study.lab if self.is_lab else study.plant_design
-        self.geom = vessel_geometry(V, self.design)
+        self.is_lab = vessel is None and V <= study.lab.V_working * (1 + 1e-9)
+        if vessel is not None:
+            base = study.plant_design
+            impeller = vessel.impeller or base.impeller
+            self.geom = actual_geometry(vessel, impeller.D_over_T)
+            self.design: VesselDesign = VesselDesign(
+                H_over_T=self.geom.H_over_T, impeller=impeller, jacket=vessel.jacket or base.jacket
+            )
+        else:
+            self.design = study.lab if self.is_lab else study.plant_design
+            self.geom = vessel_geometry(V, self.design)
         props = study.recipe.properties
 
         with collect_warnings() as warnings:
-            N, note = (study.lab.N, "") if self.is_lab else self._plant_speed()
+            if self.is_lab:
+                N, note = study.lab.N, ""
+            elif vessel is not None and vessel.N is not None:
+                N, note = vessel.N, "fixed agitator speed"
+            else:
+                N, note = self._plant_speed()
             self.agitation = _agitation(N, self.geom, self.design, study, note)
             Pr = props.cp * props.mu / props.k
             jacket = self.design.jacket

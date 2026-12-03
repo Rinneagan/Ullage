@@ -309,6 +309,29 @@ def page_overview() -> None:
     with st.container(border=True):
         st.plotly_chart(charts.verdict_map(scan), use_container_width=True, theme="streamlit")
 
+    if scan.vessel_results:
+        st.subheader("Your actual vessels", anchor=False)
+        st.caption("Screened with their own diameter and fill (`plant.vessels` in the study file). The critical "
+                   "scales above are for geometrically similar vessels; real vessels, often part-filled, can have "
+                   "less cooling area per volume.")
+        mc = current_mc()
+        rows = []
+        for name, ctx in scan.vessel_contexts.items():
+            row = {"Vessel": name, "Batch": format_volume(ctx.V), "Diameter [m]": ctx.geom.T,
+                   "Liquid height [m]": ctx.geom.liquid_height(ctx.V),
+                   "Area / volume [1/m]": ctx.geom.wetted_area(ctx.V) / ctx.V, "UA [W/K]": ctx.UA(ctx.V)}
+            for mode in scan.modes:
+                row[mode.id] = scan.vessel(mode.id, name).verdict
+                if mc is not None and name in mc.vessel_names and mode.id in mc.mode_ids:
+                    row[f"P({mode.id} fails)"] = f"{mc.p_fail_vessel(mode.id, name):.0%}"
+            rows.append(row)
+        st.dataframe(rows, hide_index=True, use_container_width=True, column_config={
+            "Diameter [m]": st.column_config.NumberColumn(format="%.2f"),
+            "Liquid height [m]": st.column_config.NumberColumn(format="%.2f"),
+            "Area / volume [1/m]": st.column_config.NumberColumn(format="%.2f"),
+            "UA [W/K]": st.column_config.NumberColumn(format="%.0f"),
+        })
+
     st.subheader("Why: the verdicts explained", anchor=False)
     V_pick = st.segmented_control("Vessel", sorted(scan.study.plant.scales), default=V_max,
                                   format_func=format_volume, key="why_vessel") or V_max

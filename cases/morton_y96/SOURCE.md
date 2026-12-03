@@ -57,7 +57,8 @@ capacity and rate data that this case has to assume or calibrate.
 | Hold time | 8 h | SOURCED | "expected reaction time ... 6 to 8 hours" [CSB p.21] |
 | Lab | 2 L RC1 | SOURCED vessel, ASSUMED stirring | Chilworth's 2-litre jacketed glass reactor [TR p.51–52] |
 | Plant scales | 80, 425, 800, 872 gal | SOURCED / ASSUMED | pilot 80–425 gal [CSB p.36]; 800 gal in the 1000-gal kettle ASSUMED; 872 gal = 800 × 1.09 [CSB p.45] |
-| Plant geometry | H/T = 0.54, retreat-curve impeller D/T 0.6 | DERIVED / ASSUMED | K-7 inside diameter 78 in [CSB p.14] holds 872 gal at H/T = 0.54 (flat base); geometric similarity at every scale |
+| Plant geometry, kettles | actual vessels (`plant.vessels`): 1000-gal kettle 60 in with 800 gal; K-7 78 in with 872 gal, jacket over the whole wetted wall | ASSUMED / SOURCED | K-7: 78 in inside diameter, jacket from the top head-to-shell weld to mid bottom head [CSB p.14]. 1000-gal kettle: 60 in is the common Pfaudler 1000-gal glass-lined size (RA-60-1000; used-equipment listings), not in [CSB]; 66 in shown as an alternative. Flat base |
+| Plant geometry, pilots and family | H/T = 0.54, retreat-curve impeller D/T 0.6 | DERIVED / ASSUMED | pilot vessel dimensions not reported: scaled from K-7's shape (78 in with 872 gal gives H/T = 0.54) |
 | Jacket | water at 20 °C; h = 1000 W m⁻² K⁻¹; wall equivalent to 2 mm at 1 W m⁻¹ K⁻¹ | ASSUMED / DERIVED | ~1.5 mm glass plus 15/16 in steel shell [CSB p.14]; no cooling-water temperature or flow was recorded [CSB p.30] |
 
 Sensitivity of the class to the decomposition E_a. With the onset at 10 W/kg, T_D24 is 109, 140, 153 and 161 °C
@@ -90,10 +91,10 @@ Reproduce with `.venv/Scripts/python cases/morton_y96/analyse.py`. Regression te
 | # | Comparison | Ullage | Reference | Agreement |
 |---|---|---|---|---|
 | 1 | Flag before scale-up | **F2 FAIL, class 5, from the 2 L lab**: MTSR 263 °C > MTT 169 °C > T_D24 140 °C. Even from the 40 °C mix temperature, MTSR = 213 °C | Runaway into product decomposition [CSB]; Chilworth: "I would call this dangerous" [TR p.58] | ✅ does not depend on the calibrated rate |
-| 2 | Highest starting temperature that full cooling still recovers (fresh batch) | 80 gal **119.6 °C**; 425 gal **107.8 °C**; 1000-gal kettle **103.5 °C**; K-7 **102.9 °C** (101.3 °C with the CSB's 10 % area loss) | Batch sheet takes the batch through 90–110 °C with a 108–110 °C hold [CSB p.44, p.46]; pilot batches controlled; excursions became more frequent in the plant kettles | ✅ consistent: the procedure is recoverable at the smallest pilot scale and beyond the point of no return in both plant kettles |
+| 2 | Highest starting temperature that full cooling still recovers (fresh batch) | 80 gal **119.6 °C**; 425 gal **107.8 °C**; 1000-gal kettle **105.8 °C** (104.6 °C if 66 in); K-7 **102.9 °C**. Similar vessels instead of the actual kettles: 103.5 / 102.9 °C | Batch sheet takes the batch through 90–110 °C with a 108–110 °C hold [CSB p.44, p.46]; pilot batches controlled; excursions became more frequent in the plant kettles | ✅ consistent: the procedure is recoverable at the smallest pilot scale and beyond the point of no return in both plant kettles |
 | 3 | Batch 32: full cooling from 100 °C in K-7 | Recovers, but peaks at 108 °C, only 3 K below the no-return point. From 110 °C: 180 °C after 9.5 min, 195 °C after 9.9 min | Cooling from 100 °C "and rising rapidly"; explosion 13 min later | ⚠️ marginal: the model needs the effective cooling start ~3 K later. Plausible (switching the jacket from steam to water takes time and the batch was already accelerating) but not shown |
-| 4 | Area per gallon, 1000-gal → 2000-gal kettle | 2.8 % less (geometric similarity); 5–9 % less with the real K-7 diameter and an assumed 60–66 in 1000-gal kettle | about 10 % less [CSB p.7, p.45] | ❌ geometric similarity understates the loss (see gap 1) |
-| 5 | Monte Carlo, P(F1 FAIL at 90 °C) | pilot 4 % (80 gal), 22 % (425 gal); 1000-gal 31 %; K-7 32 % | excursions in 0/6 pilot, 5/25 (20 %) 1000-gal, 3/6 (50 %) 2000-gal batches | ✅ same order, but not like-for-like (see note) |
+| 4 | Area per gallon, 1000-gal → 2000-gal kettle | Actual kettles: **8.5 % less** (60 in 1000-gal kettle; 5.2 % if 66 in), and 13.7 % less UA per gallon because the wider kettle's agitator turns slower. Geometric similarity alone: 2.8 % | about 10 % less [CSB p.7, p.45] | ✅ with actual vessels (❌ 2.8 % with similarity, which is why `plant.vessels` was added) |
+| 5 | Monte Carlo, P(F1 FAIL at 90 °C) | pilot 4 % (80 gal), 22 % (425 gal); 1000-gal kettle 27 %; K-7 32 % | excursions in 0/6 pilot, 5/25 (20 %) 1000-gal, 3/6 (50 %) 2000-gal batches | ✅ same order, but not like-for-like (see note) |
 | 6 | F1 at the nominal calibration, 90 °C | OK at every historical scale (74 % of jacket capacity in K-7) | Most batches were completed | ✅ |
 
 Notes:
@@ -130,9 +131,11 @@ guards against a recurrence.
 
 ## Gaps this case exposed
 
-1. **Real vessel lists.** Ullage scales one geometrically similar vessel family. The plant used existing
-   kettles of different shapes, part-filled, and the CSB's 10 % area loss comes from that. A list of actual
-   vessels (diameter, jacket height, fill) per scale would capture it.
+1. **Real vessel lists** (*addressed*). Ullage scaled one geometrically similar vessel family, which gave
+   only 2.8 % of the CSB's ~10 % area loss. `plant.vessels` now screens actual vessels with their own
+   diameter, fill, jacket height and agitator speed; with the real kettles the loss is 8.5 % (row 4).
+   Still open: dished heads (flat-base approximation) and the unreported pilot and 1000-gal kettle
+   dimensions.
 2. **Staged heating and operator actions** (steam bursts, the switch-over delay) are not modelled; the
    screen is isothermal.
 3. **Pressure and relief** (as in T2): the vent was a quarter of the area needed [CSB p.43].

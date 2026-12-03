@@ -240,11 +240,34 @@ class Lab(VesselDesign):
 
 
 ScaleUpRule = Literal["constant_P_per_V", "constant_tip_speed", "constant_N", "constant_blend_time"]
+Length = _fixed("m")
+
+
+class PlantVessel(_Model):
+    """An actual vessel, screened with its own geometry instead of the geometrically similar family.
+
+    Real plants use the vessels they have, often part-filled; the area per volume then differs
+    from the similar family. Unset fields fall back to ``plant.vessel`` (or the lab design).
+    Flat-base approximation, as for the family.
+    """
+
+    name: str = Field(min_length=1)
+    V: Volume = Field(gt=0, description="Batch (liquid) volume in this vessel")
+    T: Length = Field(gt=0, description="Inside diameter")
+    jacket_height: Length | None = Field(
+        default=None, gt=0, description="Jacketed wall height above the base; default: the whole wetted wall"
+    )
+    N: _fixed("revolution/second", "rpm") | None = Field(
+        default=None, gt=0, description="Fixed agitator speed; default: the plant scale-up rule"
+    )
+    impeller: Impeller | None = None
+    jacket: Jacket | None = None
 
 
 class Plant(_Model):
     scales: list[Volume] = Field(min_length=1)
     vessel: VesselDesign | None = None
+    vessels: list[PlantVessel] = Field(default_factory=list)
     scaleup_rule: ScaleUpRule = "constant_P_per_V"
     max_tip_speed: _fixed("m/s") | None = None
     max_P_per_V: _fixed("W/m**3") | None = None
@@ -299,8 +322,12 @@ class Study(_Model):
     @model_validator(mode="after")
     def _check(self) -> "Study":
         too_small = [V for V in self.plant.scales if V <= self.lab.V_working]
+        too_small += [v.V for v in self.plant.vessels if v.V <= self.lab.V_working]
         if too_small:
-            raise ValueError("every plant scale must be larger than the lab working volume")
+            raise ValueError("every plant scale and vessel must be larger than the lab working volume")
+        names = [v.name for v in self.plant.vessels]
+        if len(set(names)) != len(names):
+            raise ValueError("plant vessel names must be unique")
         return self
 
     @property

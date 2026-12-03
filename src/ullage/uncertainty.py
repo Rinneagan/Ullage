@@ -166,7 +166,17 @@ def evaluate_sample(study: Study, volumes: list[float]) -> dict[str, Any]:
             margins[i, j] = r.margin
             verdicts[i, j] = VERDICT_CODE[r.verdict]
     crit = np.array([critical_from_margins(volumes, margins[i]) for i in range(len(modes))])
-    return {"modes": [m.id for m in modes], "margins": margins, "verdicts": verdicts, "critical": crit}
+    vessels = study.plant.vessels
+    v_margins = np.empty((len(modes), len(vessels)))
+    v_verdicts = np.empty((len(modes), len(vessels)), dtype=int)
+    for j, vessel in enumerate(vessels):
+        ctx = ScaleContext(analysis, vessel.V, vessel)
+        for i, mode in enumerate(modes):
+            r = evaluate(mode, ctx)
+            v_margins[i, j] = r.margin
+            v_verdicts[i, j] = VERDICT_CODE[r.verdict]
+    return {"modes": [m.id for m in modes], "margins": margins, "verdicts": verdicts, "critical": crit,
+            "vessel_margins": v_margins, "vessel_verdicts": v_verdicts}
 
 
 def _worker(args: tuple[int, Study, list[float]]) -> tuple[int, dict[str, Any] | str]:
@@ -201,6 +211,14 @@ class MonteCarloResult:
     verdicts: np.ndarray  # (n_ok, modes, volumes)
     critical: np.ndarray  # (n_ok, modes); 0 = lab, inf = never
     failed_samples: list[str] = field(default_factory=list)
+    vessel_names: list[str] = field(default_factory=list)  # actual plant vessels (plant.vessels)
+    vessel_margins: np.ndarray | None = None  # (n_ok, modes, vessels)
+    vessel_verdicts: np.ndarray | None = None  # (n_ok, modes, vessels)
+
+    def p_fail_vessel(self, mode_id: str, name: str) -> float:
+        """Probability of FAIL in the actual vessel ``name``."""
+        j = self.vessel_names.index(name)
+        return float((self.vessel_verdicts[:, self._m(mode_id), j] == VERDICT_CODE["FAIL"]).mean())
 
     @property
     def n(self) -> int:
@@ -328,4 +346,7 @@ def run_monte_carlo(
         verdicts=np.stack([results[i]["verdicts"] for i in ok]),  # type: ignore[index]
         critical=np.stack([results[i]["critical"] for i in ok]),  # type: ignore[index]
         failed_samples=failed,
+        vessel_names=[v.name for v in study.plant.vessels],
+        vessel_margins=np.stack([results[i]["vessel_margins"] for i in ok]),  # type: ignore[index]
+        vessel_verdicts=np.stack([results[i]["vessel_verdicts"] for i in ok]),  # type: ignore[index]
     )

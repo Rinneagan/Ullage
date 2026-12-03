@@ -46,6 +46,12 @@ def mc_report(mc) -> str:
                      *[f"{mc.p_fail_at(m, V):.0%}" for V in plant]])
     out.append(_table(rows, header))
     out.append("")
+    if mc.vessel_names:
+        vrows = [[f"{m} {mc.mode_titles[m]}", *[f"{mc.p_fail_vessel(m, n):.0%}" for n in mc.vessel_names]]
+                 for m in mc.mode_ids]
+        out.append("P(fail) in the actual vessels:")
+        out.append(_table(vrows, ["Failure mode", *mc.vessel_names]))
+        out.append("")
     out.append("What drives each result (S1 = share of the spread explained, rho = rank correlation):")
     for m in mc.mode_ids:
         target, sens = mc.sensitivity(m)
@@ -55,6 +61,24 @@ def mc_report(mc) -> str:
     if mc.failed_samples:
         out.append("")
         out.append(f"! {len(mc.failed_samples)} sample(s) could not be simulated and were left out.")
+    return "\n".join(out)
+
+
+def _vessel_section(scan: ScanResult) -> str:
+    """Verdicts and geometry for the actual plant vessels (plant.vessels)."""
+    names = list(scan.vessel_contexts)
+    out = ["Actual vessels (own geometry; the critical scale above is for geometrically similar vessels):"]
+    rows = [[f"{m.id} {m.title}", *[scan.vessel(m.id, n).verdict for n in names]] for m in scan.modes]
+    out.append(_table(rows, ["Failure mode", *names]))
+    out.append("")
+    grows = []
+    for n, ctx in scan.vessel_contexts.items():
+        g, V = ctx.geom, ctx.V
+        A = g.wetted_area(V)
+        grows.append([n, format_volume(V), f"{g.T:.3g}", f"{g.liquid_height(V):.3g}", f"{A:.3g}", f"{A / V:.3g}",
+                      f"{ctx.agitation.N * 60:.0f}", f"{ctx.U:.0f}", f"{ctx.UA(V):.3g}"])
+    out.append(_table(grows, ["Vessel", "batch", "T [m]", "liquid [m]", "area [m²]", "area/V [1/m]", "rpm",
+                              "U [W/m²K]", "UA [W/K]"]))
     return "\n".join(out)
 
 
@@ -92,6 +116,9 @@ def text_report(scan: ScanResult, detail: bool = False) -> str:
         )
     out.append(_table(rows, header))
     out.append("")
+    if scan.vessel_results:
+        out.append(_vessel_section(scan))
+        out.append("")
 
     out.append(f"Why, at {format_volume(V_max)}:")
     for mode in scan.modes:

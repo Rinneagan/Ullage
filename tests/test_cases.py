@@ -111,17 +111,29 @@ def test_morton_flagged_class_5_from_lab_scale(morton):
 
 def test_morton_cooling_margin_shrinks_with_each_scale_step(morton):
     an, study, scan = morton
-    T_nr = [an.no_return(study, scan.analysis, V) for V in an.SCALES.values()]
+    T_nr = [an.no_return(study, ctx) for ctx in an.scale_contexts(study, scan.analysis).values()]
     assert all(a > b for a, b in zip(T_nr, T_nr[1:]))  # pilot -> 1000-gal -> 2000-gal kettle
     assert T_nr[0] > 110.0 > T_nr[2]  # the 108-110 °C hold is recoverable only at the smallest pilot
-    assert T_nr[-1] == pytest.approx(102.9, abs=0.3)
+    assert T_nr[2] == pytest.approx(105.8, abs=0.3)  # actual 1000-gal kettle (60 in, assumed)
+    assert T_nr[3] == pytest.approx(102.9, abs=0.3)  # actual K-7
+
+
+def test_morton_actual_kettles_lose_area_per_gallon_like_the_csb_found(morton):
+    _, _, scan = morton
+    per_gal = {n: c.geom.wetted_area(c.V) / c.V for n, c in scan.vessel_contexts.items()}
+    loss = 1 - per_gal["K-7 (2000 gal)"] / per_gal["1000-gal kettle"]
+    assert loss == pytest.approx(0.085, abs=0.003)  # CSB: about 10 %; similar vessels give only 2.8 %
+    assert scan.vessel("F2", "K-7 (2000 gal)").quantities["class"] == 5
 
 
 def test_morton_simulations_near_the_runaway_threshold_finish(morton):
     # Regression: a jump in the abort switch or the boiling cap could trap LSODA indefinitely.
     an, study, scan = morton
+    from ullage.context import ScaleContext
+
+    pilot = ScaleContext(scan.analysis, 80 * an.GAL)
     for T0 in np.arange(115.0, 130.0, 0.5):
-        an.cooling_from(study, scan.analysis, 80 * an.GAL, float(T0))
+        an.cooling_from(study, pilot, float(T0))
     fast = study.recipe.reactions[0].k_ref.nominal * 8
     rx = study.recipe.reactions[0].model_copy(update={"k_ref": Uncertain(nominal=fast)})
     hot = study.model_copy(update={"recipe": study.recipe.model_copy(update={"reactions": [rx]})})

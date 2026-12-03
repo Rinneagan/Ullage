@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 import numpy as np
@@ -36,6 +36,14 @@ class ScanResult:
     modes: list[FailureMode]
     results: dict[str, list[FailureResult]]
     critical: dict[str, CriticalScale]
+    # Actual plant vessels (plant.vessels), screened with their own geometry. The critical
+    # scale above refers to the geometrically similar family; these are verdicts per vessel.
+    vessel_contexts: dict[str, ScaleContext] = field(default_factory=dict)
+    vessel_results: dict[str, dict[str, FailureResult]] = field(default_factory=dict)
+
+    def vessel(self, mode_id: str, name: str) -> FailureResult:
+        """Result for the actual vessel ``name`` (from ``plant.vessels``)."""
+        return self.vessel_results[name][mode_id]
 
     def at(self, mode_id: str, V: float) -> FailureResult:
         """Result at scanned volume V (matched to 1e-6 relative, so 0.1 finds "100 L")."""
@@ -70,7 +78,10 @@ def run_study(study: Study) -> ScanResult:
         results[mode.id] = series
         critical[mode.id] = _critical_scale(mode, series, context)
 
-    return ScanResult(study, analysis, volumes, {V: context(V) for V in volumes}, modes, results, critical)
+    vessel_contexts = {v.name: ScaleContext(analysis, v.V, v) for v in study.plant.vessels}
+    vessel_results = {name: {m.id: evaluate(m, ctx) for m in modes} for name, ctx in vessel_contexts.items()}
+    return ScanResult(study, analysis, volumes, {V: context(V) for V in volumes}, modes, results, critical,
+                      vessel_contexts, vessel_results)
 
 
 def _critical_scale(mode: FailureMode, series: list[FailureResult], context) -> CriticalScale:

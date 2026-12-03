@@ -80,6 +80,20 @@ whichever comes first. The report says which one happened.
 Set `recipe.system` to `open` (default: the batch boils and refluxes at `MTT`, so it can never
 exceed it) or `closed` (`MTT` is the temperature at the pressure limit, and nothing caps the temperature).
 
+Plant scales are screened as geometrically similar vessels (`plant.vessel`). To screen the vessels you
+actually have, often part-filled and of a different shape, list them under `plant.vessels`:
+
+```yaml
+plant:
+  vessels:
+    - {name: K-7, V: 872 gal, T: 78 in}   # batch volume and inside diameter
+    # optional: jacket_height (default: the whole wetted wall), N (fixed agitator speed),
+    #           impeller and jacket (default: those of plant.vessel)
+```
+
+Each listed vessel gets its own verdicts (and probability of failure in a Monte Carlo run) next to the
+critical scales of the similar family. See [cases/morton_y96/study.yaml](cases/morton_y96/study.yaml).
+
 Any key parameter can carry uncertainty, for example
 `Ea: {dist: normal, mean: 60 kJ/mol, sd: 5 kJ/mol}` (used from v0.3).
 

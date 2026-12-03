@@ -306,6 +306,13 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 | **v0.5** | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
 | **v1.0** | 14–16 | Docs, correlation table, benchmark dataset release, Zenodo DOI | Submission + JOSS paper |
 
+> **Actual vessel lists (2026-12-03):** `plant.vessels` screens named vessels with their own diameter,
+> batch volume, jacket height and (optionally) fixed agitator speed, impeller and jacket, next to the
+> geometrically similar family that defines the critical scale. Reported in the text report, the Monte
+> Carlo report (P(fail) per vessel) and the web Overview page. Motivated by Morton: similarity gave 2.8 %
+> of the CSB's ~10 % loss of area per gallon; the actual kettles give 8.5 %. Flat-base approximation as
+> before (dished heads still open).
+>
 > **v0.4, Morton case (2026-12-03):** `cases/morton_y96/` reconstructs the 1998 Morton Yellow 96 runaway
 > from the CSB report and public-meeting transcript. No kinetic model is published, so the rate constant is
 > calibrated to the batch sheet ("exotherm from 90–110 °C over 10 minutes"); the 173 K adiabatic rise and

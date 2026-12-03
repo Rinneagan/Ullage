@@ -79,6 +79,15 @@ plant:
       h_jacket: 1000 W/m2/K  # ASSUMED
       wall_thickness: 2 mm   # DERIVED equivalent: ~1.5 mm glass (k ~ 1) + 15/16 in steel shell [CSB p.14]
       wall_k: 1.0 W/m/K      #   (k ~ 50) have the resistance of 2 mm at k = 1 W/m/K
+  vessels:                # The actual kettles, screened with their own diameter and fill
+    - name: 1000-gal kettle
+      V: 800 gal          # ASSUMED (as above)
+      T: 60 in            # ASSUMED: common Pfaudler 1000-gal glass-lined size (RA-60-1000); not in [CSB].
+                          #   Some 1000-gal units are 66 in; analyse.py shows both.
+    - name: K-7 (2000 gal)
+      V: 872 gal          # 800 gal x 1.09 [CSB p.45]
+      T: 78 in            # SOURCED [CSB p.14]. Jacket from the top head-to-shell weld down to the
+                          #   middle of the bottom head [CSB p.14]: covers the whole wetted wall.
 
 uncertainty:
   samples: 200
