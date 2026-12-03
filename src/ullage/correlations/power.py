@@ -14,13 +14,16 @@ NP_TURBULENT = {
     "rushton": 5.0,  # verified: C&R Vol 6 Fig. 10.59 curve 1 (chart, ~5); open sources 5.0-5.5
     "pitched_blade": 1.3,  # verified: Perry's 9th p. 18-15 (Np = 1.3); open sources 1.27-1.37
     "hydrofoil": 0.3,  # verified: Perry's 9th p. 18-15 (Np = 0.3); open sources 0.27-0.33
-    "retreat_curve": 0.70,  # TODO-verify: one source; strongly baffle-dependent (Armenante et al.)
+    # cross-checked for a FULLY BAFFLED tank only: checalc 0.70; Chomcharn & Armenante (AIChE 2011) measured
+    # Po ~0.7 with four baffles, ~0.5 with one beavertail baffle, 0.2-0.3 unbaffled. Glass-lined reactors
+    # usually have one baffle, so set Np (about 0.5) or use vendor data for those.
+    "retreat_curve": 0.70,
 }
 KP_LAMINAR = {  # laminar Np = Kp / Re
     "rushton": 70.0,  # verified: C&R Vol 6 Fig. 10.59 (Np ~ 70 at Re = 1, chart reading)
     "pitched_blade": 43.2,  # cross-checked: AIChE CEP 2018 and checalc
     "hydrofoil": 27.4,  # cross-checked: AIChE CEP 2018 and checalc
-    "retreat_curve": 50.0,  # TODO-verify: one source
+    "retreat_curve": 50.0,  # TODO-verify: checalc only; matters only below Re ~70, which no case reaches
 }
 
 

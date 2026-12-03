@@ -20,8 +20,10 @@ from ullage.correlations.registry import correlation, record_warning
 C_HEAT = {
     "rushton": 0.54,  # verified: Perry's 9th Table 18-1 (Brooks & Su 1959). C&R Vol 6 Eq. 12.86c: 0.74
     "pitched_blade": 0.53,  # verified: Perry's 9th Table 18-1 (Uhl 1955), but fitted only for 80 < Re < 200
-    "hydrofoil": 0.54,  # TODO-verify: no hydrofoil data; propeller value as proxy (Perry's 0.54, C&R 0.64)
-    "retreat_curve": 0.33,  # TODO-verify: Dream (1999) via secondary source
+    "hydrofoil": 0.54,  # TODO-verify: no hydrofoil constant found (searched 2026-12-03); propeller proxy (Perry's 0.54, C&R 0.64)
+    # TODO-verify: Dream (1999) via checalc. Thermopedia's agitated-vessel table also lists 0.33 for a retreat
+    # curve (seen only in a search snippet; its equation form and exponents could not be read).
+    "retreat_curve": 0.33,
 }
 
 # Reynolds-number range each constant was fitted on (Perry's 9th Table 18-1).

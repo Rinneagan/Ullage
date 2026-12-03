@@ -37,7 +37,7 @@ A value reaches **verified** only after a primary-source check. Nothing in the p
 | Rushton (6-blade disc) | **5.0** | Thermopedia "Agitation devices" ≈5 [P1]; textbook mixing chapter table 5.0 [P2]; bioprocesstools 5.0 (range 5–6) [P3]; checalc 5.5 (Bates et al. 1963) [B2] | cross-checked (5.0–5.5; use range in Monte Carlo) | **70** | checalc (Nagata 1975) [B2] only | TODO-verify |
 | Pitched blade 4×45° | **1.3** | bioprocesstools 1.27 (ref. range 1.2–1.7) [P3]; several sources ≈1.3; checalc 1.37 [B2]; Thermopedia ≈1 [P1] | cross-checked | **43.2** (was 50) | AIChE CEP 2018 [P4]; checalc [B2] | cross-checked |
 | Hydrofoil (narrow, e.g. A310) | **0.3** | bioprocesstools 0.3 (0.30–0.50) [P3]; checalc 0.27–0.33 [B2] | cross-checked | **27.4** (was 40) | AIChE CEP 2018 [P4]; checalc [B2] | cross-checked |
-| Retreat curve (glass-lined) | **0.70** (was 0.6) | checalc 0.70 [B2] only. Armenante et al. show Np varies strongly with baffle type and Re [P5] | TODO-verify: **users should enter measured/vendor Np** | **50** | checalc [B2] only | TODO-verify |
+| Retreat curve (glass-lined) | **0.70** (was 0.6) | checalc 0.70 [B2]; Chomcharn & Armenante 2011 measured ≈0.7 with four baffles, ≈0.5 with one beavertail baffle, 0.2–0.3 unbaffled [P6]. See follow-up below | **cross-checked for a fully baffled tank only**. Single-baffle glass-lined vessels: **users should enter Np ≈ 0.5 or vendor data** | **50** | checalc [B2] only; matters only for Re < ~70 | TODO-verify |
 
 **Primary sources to check:** Handbook of Industrial Mixing ch. 6; Bates, Fondy & Corpstein, *Ind. Eng. Chem. Process Des. Dev.* 2(4) (1963); Nagata, *Mixing: Principles and Applications* (1975); Sirasitthichoke, Salloum & Armenante, *Chem. Eng. Sci.* 257 (2022) 117725 for retreat-blade impellers with different baffles.
 
@@ -51,11 +51,35 @@ Form: Nu = C·Re^(2/3)·Pr^(1/3)·(μ/μ_w)^m, with the viscosity correction tak
 |---|---|---|---|
 | Rushton | **0.54** (was **0.74**) | Perry's 9th Table 18-1 via checalc [B2]; *Chemical and Process Engineering* 2021 paper: 0.54·Re^0.675 [H1]. checalc notes Dream (1999) gives 0.74 for Re > 400 | cross-checked. **Correction:** our 0.74 was Dream's value; the standard Perry's value is 0.54. Using 0.54 is also conservative for the heat-removal check. |
 | Pitched blade | **0.53** | Perry's Table 18-1 via checalc [B2] (with m = 0.24) | TODO-verify (one source) |
-| Hydrofoil | **0.54** (was **0.31**) | No hydrofoil-specific constant found. checalc uses the propeller value as a proxy [B2]. AIChE 2021 heating-time study tested A310 but gives no fitted constant [H2] | TODO-verify. The old 0.31 had no traceable source and was replaced. |
-| Retreat curve | **0.33** | Dream (1999), *Chemical Engineering*, via checalc [B2] | TODO-verify (one source) |
+| Hydrofoil | **0.54** (was **0.31**) | No hydrofoil-specific constant found (searched again 2026-12-03, see follow-up below). checalc uses the propeller value as a proxy [B2]. AIChE 2021 heating-time study tested A310 but gives no fitted constant [H2] | TODO-verify. The old 0.31 had no traceable source and was replaced. |
+| Retreat curve | **0.33** | Dream (1999), *Chemical Engineering*, via checalc [B2]; Thermopedia's agitated-vessel table also lists 0.33 for a retreat curve [H5], seen only in a search snippet | TODO-verify (equation form of the second source unconfirmed) |
 | Validity | Re ≥ 400 | Dream's 0.74 stated for Re > 400 | TODO-verify for the Perry's constants |
 
 **Primary sources to check:** Perry's 9th ed. Section 18, Eq. 18-11 and Table 18-1; Dream, R.F., *Chemical Engineering*, Jan 1999, pp. 90–96; Handbook of Industrial Mixing ch. 14.
+
+### Follow-up: the four impeller constants (2026-12-03)
+
+Second search for the values still marked TODO-verify. Only abstracts and open pages could be read: Thermopedia [H5] returned a bot-check page, and the NJIT thesis [P5], the ACS paper [P7] and the *Chem. Eng. Sci.* 2022 paper returned 403.
+
+| Constant | Value | What was found | Decision |
+|---|---|---|---|
+| Retreat-curve Np (turbulent) | 0.70 | 60 L torispherical-bottom vessel, three-blade retreat impeller, 100 < Re < 300,000: Po → ≈0.7 with four wall baffles, ≈0.5 with one beavertail baffle, 0.2–0.3 unbaffled; similar at Re ≈ 100 [P6]. Strong baffle dependence confirmed for 1 < Re < 400,000 [P7] | **cross-checked for fully baffled**. Kept 0.70. Glass-lined reactors usually have one baffle, so a user should enter Np ≈ 0.5 (or vendor data) |
+| Retreat-curve Kp (laminar) | 50 | Nothing independent | TODO-verify. Used only below Re ≈ 70 (Kp/Re > 0.7); the lowest Re in any case is 1.7 × 10⁴ |
+| Retreat-curve C (jacket) | 0.33 | Dream (1999) via checalc [B2]; Thermopedia's table lists "retreat curve 0.33" [H5] (snippet only, equation form unread). GMM Pfaudler: in glass-lined reactors the glass layer accounts for about 50 % of the overall U and the jacket-side coefficient for about 12 %, so the inside constant matters less there [H6] | TODO-verify |
+| Hydrofoil C (jacket) | 0.54 | Nothing hydrofoil-specific. An HE-3 study [H7] is not comparable (dual impellers, T = 132 mm, Re 545–1636, Nu on impeller diameter). Rosa & de Moraes Junior (2017) [H8] and Johnson, Heggs & Mahmud, *OPR&D* 20(2) (2016) [H9] give no per-impeller constants | TODO-verify. No case uses a hydrofoil |
+
+**Does Morton depend on these?** Morton (`cases/morton_y96`) is the only case with a retreat-curve impeller. Highest starting temperature that full cooling still recovers:
+
+| Plant impeller | 80 gal | 425 gal | 1000-gal kettle | K-7 | UA per gallon lost, kettle → K-7 |
+|---|---|---|---|---|---|
+| Np 0.70, C 0.33 (as in code) | 119.6 °C | 107.8 °C | 105.8 °C | 102.9 °C | 13.7 % |
+| Np 0.50 (single baffle) | 120.1 | 108.2 | 106.2 | 103.4 | 13.5 % |
+| Np 0.25 (unbaffled) | 121.0 | 109.2 | 107.0 | 104.2 | 13.0 % |
+| C 0.25 | 117.5 | 105.7 | 103.9 | 100.8 | 14.7 % |
+| C 0.45 | 121.4 | 109.6 | 107.4 | 104.7 | 12.7 % |
+| Np 0.50 and C 0.25 | 118.1 | 106.3 | 104.4 | 101.4 | 14.4 % |
+
+Np moves these by at most 1.4 K and C by about 2 K. Every variant keeps the Morton finding: recoverable at the smallest pilot scale, beyond the point of no return in both kettles at the 108–110 °C hold. The paper can cite the Morton result with these constants still provisional, reporting the spread above.
 
 ### Thermal safety: `safety.py`
 
@@ -97,7 +121,8 @@ Edition, page and equation numbers for each item are in the tables under "Stage 
 | Kp laminar: PBT, hydrofoil | HIM ch. 6 / Nagata | cross-checked only |
 | Jacket C: Rushton, PBT | Perry's Table 18-1 | **verified** (with disagreement and range caveats above) |
 | Jacket C: hydrofoil | none found | TODO-verify (propeller proxy) |
-| Retreat-curve Np and C | Dream (1999); Armenante et al. (2022) | TODO-verify |
+| Retreat-curve Np | Chomcharn & Armenante (2011) abstract [P6] | **cross-checked** (fully baffled only; 2026-12-03) |
+| Retreat-curve Kp and C | Dream (1999); Armenante et al. (2022) | TODO-verify |
 | TMR_ad, T_D24, MTSR, classes 1–5 | Stoessel (2020) | **verified** |
 
 ### Stage 2 results so far
@@ -174,10 +199,17 @@ Example study, heat-removal (F1) critical scale vs. the pitched-blade jacket con
 - **[P3]** bioprocesstools, impeller power numbers. https://bioprocesstools.com/blog/impeller-power-numbers/
 - **[P4]** AIChE CEP (2018), "Consider hydrofoil impellers for laminar flow mixing". https://aiche.org/resources/publications/cep/2018/may/consider-hydrofoil-impellers-laminar-flow-mixing
 - **[P5]** Armenante et al., power numbers for a retreat-blade impeller under different baffling conditions. https://digitalcommons.njit.edu/fac_pubs/9309
+- **[P6]** Chomcharn & Armenante, AIChE Annual Meeting 2011, paper 233459 (abstract), power number of a retreat-blade impeller in a 60 L torispherical-bottom vessel with different baffling. https://aiche.confex.com/aiche/2011/webprogram/Paper233459.html
+- **[P7]** Sirasitthichoke & Armenante, *Ind. Eng. Chem. Res.* 56(36) (2017) 10123 (abstract only). https://pubs.acs.org/iecred/article-abstract/56/36/10123/867845/
 - **[H1]** *Chemical and Process Engineering* 42(2) (2021) 139–156. https://yadda.icm.edu.pl/baztech/element/bwmeta1.element.baztech-40cb9cb9-3f97-4251-a2b3-fa0ea5239157/c/a07_int.pdf
 - **[H2]** AIChE 2021, "Effect of impeller type on heating times in a jacketed agitated vessel". https://aiche.org/academy/conferences/aiche-annual-meeting/2021/proceeding/paper/671c-effect-impeller-type-on-heating-times-jacketed-agitated-vessel
 - **[H3]** AIChE 2018, "Experimental and numerical heat transfer investigation in a mixing vessel with cooling jacket". https://www.aiche.org/conferences/aiche-annual-meeting/2018/proceeding/paper/457d-experimental-and-numerical-heat-transfer-investigation-mixing-vessel-cooling-jacket
 - **[H4]** Review of stirred-tank jacket and coil Nusselt correlations (AIDIC CET). https://www.aidic.it/cet/15/43/282.pdf
+- **[H5]** Thermopedia, "Agitated vessel heat transfer" (Carpenter). https://www.thermopedia.com/content/547/ (blocked; table seen in a search snippet only)
+- **[H6]** GMM Pfaudler, heat transfer in glass-lined double-jacketed and half-coil-jacketed reactors. https://www.gmmpfaudler.com/heat-transfer-in-glass-lined-double-jacketed-and-half-coil-jacketed-reactors
+- **[H7]** *Chemical Engineering Transactions* 35 (2013) 165, HE-3 impeller heat transfer. https://www.aidic.it/cet/13/35/165.pdf
+- **[H8]** Rosa & de Moraes Junior (2017), IntechOpen chapter 53559. https://www.intechopen.com/chapters/53559
+- **[H9]** Johnson, Heggs & Mahmud, *Org. Process Res. Dev.* 20(2) (2016) 204–214. https://eprints.whiterose.ac.uk/id/eprint/95588/
 - **[S1]** Comparison of methods for estimating TMRad from dynamic DSC with ADT24 from Dewar tests. https://www.sciencedirect.com/science/article/abs/pii/S0950423099000613
 - **[S2]** AKTS, "Estimation of time to maximum rate under adiabatic conditions". https://www.akts.ch/dwlds/Kinetics-TMRad-Thermal-Runaway.pdf
 - **[S3]** Purdue P2SAC, "Temperature at which time to maximum rate is 24 h". https://engineering.purdue.edu/P2SAC/research/documents/TemperatureMaximumRate.pdf

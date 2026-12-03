@@ -74,6 +74,8 @@ plant:
     H_over_T: 0.54        # DERIVED: K-7 inside diameter 78 in [CSB p.14] holds 872 gal at H/T = 0.54
                           #   (flat-base approximation). Geometric similarity is applied to every scale.
     impeller: {type: retreat_curve, D_over_T: 0.6}   # ASSUMED: typical glass-lined agitator [CSB p.15]
+                          #   Default Np 0.70 is for a fully baffled tank; baffling not recorded. Np 0.5
+                          #   (one baffle) moves the no-return temperatures by < 0.6 K (docs/verification.md)
     jacket:
       T_coolant_min: 20 °C   # ASSUMED cooling-water temperature (not recorded [CSB p.30])
       h_jacket: 1000 W/m2/K  # ASSUMED
