@@ -6,9 +6,11 @@
 Ullage measures how much margin a process has left at every vessel size before
 something fails, and **at what scale** it first fails.
 
-> Status: **v0.1 (in development)**. Not yet validated. Do not use for real safety decisions.
+> Status: **in development** (package 0.1.0.dev0; roadmap stages v0.1 and v0.3 done, v0.4 under way).
+> Checked against two historical incidents (see [Validation cases](#validation-cases)), but not validated
+> for real use. Do not use it for real safety decisions.
 
-## What v0.1 checks
+## What it checks
 
 | ID | Failure mode | Criterion |
 |---|---|---|
@@ -17,9 +19,9 @@ something fails, and **at what scale** it first fails.
 | F3 | Macromixing | Reaction half-life ≥ 8 × blend time |
 | F8 | Feed accumulation (semibatch) | Peak unreacted dosed reactant |
 
-Planned: meso/micromixing selectivity, gas–liquid mass transfer, solids suspension,
-heat-up time, Monte Carlo uncertainty, HTML report and a web app. See
-[docs/architecture.md](docs/architecture.md).
+Every check runs from the lab vessel up to the largest plant vessel, with Monte Carlo uncertainty on
+the inputs and the correlations. Planned: meso/micromixing selectivity, gas–liquid mass transfer,
+solids suspension, heat-up time and an HTML report. See [docs/architecture.md](docs/architecture.md).
 
 ## Quick start
 
@@ -39,10 +41,11 @@ py -3.12 -m venv .venv
 Opens in your browser at http://localhost:8501. First time? A welcome pop-up and the **Start here**
 page walk you through a first run; every page has a **Page guide** button. Pages (top bar):
 - **Start here:** four-step first run, where to find what, colour key, glossary
-- **Overview:** critical scale per failure mode and a colour map of verdicts from lab to plant
+- **Overview:** critical scale per failure mode, a colour map of verdicts from lab to plant, and your actual vessels (if listed)
 - **Reactor simulator:** an animated, to-scale drawing of the reactor at any scale (impeller, jacket, liquid level and temperature, feed, boiling), with live gauges and batch charts
 - **Scale-up charts:** heat removal, mixing, accumulation and process conditions vs. vessel size
 - **Thermal safety:** the Stoessel temperature ladder across scales
+- **Uncertainty:** Monte Carlo ranges, probability of failure per vessel size and what drives each result
 - **Data & sources:** per-scale table (CSV download), correlation verification status, study file
 
 Use the toolbar at the top: **Study** (example or your own file), **Process**, **Chemistry**, **Equipment**, then **Run screen**; **Save** downloads the edited study.
@@ -95,7 +98,8 @@ Each listed vessel gets its own verdicts (and probability of failure in a Monte 
 critical scales of the similar family. See [cases/morton_y96/study.yaml](cases/morton_y96/study.yaml).
 
 Any key parameter can carry uncertainty, for example
-`Ea: {dist: normal, mean: 60 kJ/mol, sd: 5 kJ/mol}` (used from v0.3).
+`Ea: {dist: normal, mean: 60 kJ/mol, sd: 5 kJ/mol}` (sampled in a Monte Carlo run; a normal run uses
+the central value).
 
 ## Validation cases
 
