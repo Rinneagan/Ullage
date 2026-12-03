@@ -64,7 +64,8 @@ def web(
         typer.echo('The web interface needs extra packages: pip install -e ".[web]"', err=True)
         raise typer.Exit(code=1) from exc
     web_dir = Path(__file__).resolve().parent / "web"
-    cmd = [sys.executable, "-m", "streamlit", "run", str(web_dir / "app.py"), "--server.port", str(port)]
+    # server.py serves app.py with a small middleware (see its docstring).
+    cmd = [sys.executable, "-m", "streamlit", "run", str(web_dir / "server.py"), "--server.port", str(port)]
     if headless:
         cmd += ["--server.headless", "true"]
     # Run from the web folder so its .streamlit/config.toml (theme, fonts) applies.

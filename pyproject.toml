@@ -19,7 +19,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
-web = ["streamlit>=1.40", "plotly>=5.24", "pandas>=2.0"]
+web = ["streamlit>=1.68",  # st.App (server.py) and v2 components (vessel.py)
+       "plotly>=5.24", "pandas>=2.0"]
 
 [project.scripts]
 ullage = "ullage.cli:app"

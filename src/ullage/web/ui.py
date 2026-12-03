@@ -8,7 +8,6 @@ from typing import Callable
 
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 import yaml
 from pydantic import ValidationError
 
@@ -30,7 +29,7 @@ from ullage.web.model import (
 )
 from ullage.uncertainty import MonteCarloResult, run_monte_carlo, uncertain_inputs
 from ullage.web.notation import EQUATIONS, explain
-from ullage.web.vessel import vessel_html
+from ullage.web.vessel import render_vessel
 
 ROOT = Path(__file__).resolve().parents[3]
 EXAMPLES = {p.parent.name: p for p in sorted((ROOT / "cases").glob("*/study.yaml"))}
@@ -368,7 +367,7 @@ def page_simulator() -> None:
     left, right = st.columns([3, 2], gap="medium")
     with left.container(border=True):
         theme = getattr(getattr(st.context, "theme", None), "type", None)
-        components.html(vessel_html(animation_frames(ctx), theme=theme), height=600, scrolling=False)
+        render_vessel(animation_frames(ctx), theme=theme)
     with right:
         with st.container(border=True):
             st.markdown("**Verdicts at this size**")

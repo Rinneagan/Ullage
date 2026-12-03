@@ -49,8 +49,69 @@ def test_animation_frames_are_consistent(scan):
 def test_vessel_html_embeds_data(scan):
     html = vessel_html(animation_frames(scan.contexts[1.0]))
     assert "<svg" in html and "__DATA__" not in html and "requestAnimationFrame" in html
-    assert 'data-theme="auto"' in html
-    assert 'data-theme="light"' in vessel_html(animation_frames(scan.contexts[1.0]), theme="light")
+    assert '"theme": "auto"' in html
+    assert '"theme": "light"' in vessel_html(animation_frames(scan.contexts[1.0]), theme="light")
+
+
+def test_vessel_is_an_inline_component_not_an_iframe():
+    # Regression: components.v1.html put the drawing in a sandboxed iframe, which made the browser
+    # log "Unrecognized feature" and "allow-scripts and allow-same-origin" warnings.
+    import inspect
+
+    from ullage.web import ui, vessel
+
+    assert "components.v1" not in inspect.getsource(ui) and "components.html" not in inspect.getsource(ui)
+    assert vessel.VESSEL_JS.rstrip().endswith("export default drawVessel;")
+    # In a shadow root there is no document-level :root or <body>, and ids must be looked up locally.
+    assert ":root" not in vessel.VESSEL_CSS and "html,body" not in vessel.VESSEL_CSS
+    assert "document.getElementById" not in vessel._DRAW_JS
+    # Streamlit calls the script again when the data changes: it must stop the previous animation.
+    assert "__ullageStop" in vessel._DRAW_JS and "if (stopped) return;" in vessel._DRAW_JS
+    assert vessel.vessel_data({"t_h": []}, theme="sepia")["theme"] == "auto"
+
+
+def test_web_server_entry_is_detected_as_an_asgi_app():
+    from streamlit.web.server.app_discovery import discover_asgi_app
+
+    result = discover_asgi_app(APP.with_name("server.py"))
+    assert result.is_asgi_app and result.app_name == "app"
+
+
+def test_page_html_tells_the_frontend_where_the_server_is():
+    # Regression: opening /overview directly logged 404s for /overview/_stcore/health and
+    # /overview/_stcore/host-config while Streamlit's frontend guessed the server's base path.
+    import asyncio
+
+    from ullage.web.server import BackendHintMiddleware, backend_hint
+
+    page = b"<!DOCTYPE html><html><head><title>x</title></head><body></body></html>"
+
+    async def inner(scope, receive, send):
+        assert not any(k == b"accept-encoding" for k, _ in scope["headers"])  # asked for uncompressed
+        ctype = b"text/html" if scope["path"] != "/data.json" else b"application/json"
+        await send({"type": "http.response.start", "status": 200,
+                    "headers": [(b"content-type", ctype), (b"content-length", str(len(page)).encode())]})
+        await send({"type": "http.response.body", "body": page[:20], "more_body": True})
+        await send({"type": "http.response.body", "body": page[20:]})
+
+    async def fetch(path):
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {"type": "http", "method": "GET", "path": path, "headers": [(b"accept-encoding", b"gzip")]}
+        await BackendHintMiddleware(inner)(scope, None, send)
+        body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+        return dict(sent[0]["headers"]), body
+
+    headers, body = asyncio.run(fetch("/overview"))
+    assert body.startswith(b"<!DOCTYPE html><html><head>" + backend_hint())
+    assert int(headers[b"content-length"]) == len(body)
+    assert b'window.location.origin + "/"' in backend_hint()
+    assert b'"/ullage/"' in backend_hint("ullage")
+    _, other = asyncio.run(fetch("/data.json"))
+    assert other == page  # only HTML pages are touched
 
 
 def test_uncertainty_charts_build(scan):
