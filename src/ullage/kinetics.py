@@ -14,8 +14,8 @@ Two operating models:
     jacket temperature cannot go below the coldest available coolant. When the
     jacket saturates, the batch heats up.
 
-Open vessels: the batch cannot rise above the boiling point ``T_boil``. Once it
-boils, surplus heat goes into evaporation (reflux), reported as ``Q_evap``.
+Open vessels: the batch cannot rise above the boiling point ``T_boil``. As it
+reaches it, surplus heat goes into evaporation (reflux), reported as ``Q_evap``.
 Closed vessels have no cap: the temperature (and pressure) keeps rising.
 """
 
@@ -33,6 +33,8 @@ from ullage.schema import Recipe
 R_GAS = 8.314462618  # J/mol/K
 STALL_RATE_PER_HOUR = 1e-3  # below 0.1 % conversion per hour, the reaction is treated as stopped
 MIN_STEPS_PER_PHASE = 50  # solver takes at least this many steps per phase (it adapts below that)
+ABORT_RAMP_K = 1.0  # K above T_abort over which the equations are switched off (numerical only)
+BOIL_RAMP_K = 0.05  # K below T_boil over which surplus heat shifts from heating to boiling (numerical only)
 
 
 class KineticModel:
@@ -241,12 +243,26 @@ def simulate(
         T_j = min(max(T_j_ideal, T_jacket_min), T_j_max)
         return T_j, ua * (T - T_j)
 
+    def heating_fraction(T):
+        """Share of surplus heat that still heats an open batch; the rest boils off.
+
+        1 below T_boil - BOIL_RAMP_K, falling linearly to 0 at T_boil. A continuous ramp rather
+        than a jump at T_boil, which can trap LSODA in endless step rejections. The batch
+        approaches T_boil from below and never exceeds it."""
+        return np.clip((T_boil - T) / BOIL_RAMP_K, 0.0, 1.0)
+
     def rhs(t: float, y: np.ndarray, dosing: bool) -> np.ndarray:
         n, V, T = y[:ns], y[ns], y[ns + 1]
-        if T_abort is not None and T >= T_abort:
-            # Freeze the state once the abort temperature is reached (the "switch" of
-            # Fogler 2020, Eq. E13-6.29). This keeps a violent runaway numerically stable.
-            return np.zeros_like(y)
+        # Above the abort temperature the state is frozen (the "switch" of Fogler 2020,
+        # Eq. E13-6.29), which keeps a violent runaway numerically stable. The switch is a
+        # continuous ramp over ABORT_RAMP_K rather than a jump: a jump can trap LSODA in
+        # endless step rejections. Below T_abort the equations are unchanged, and the output
+        # is cut at the first crossing of T_abort, so the ramp never appears in results.
+        scale = 1.0
+        if T_abort is not None and T > T_abort:
+            scale = max(0.0, 1.0 - (T - T_abort) / ABORT_RAMP_K)
+            if scale == 0.0:
+                return np.zeros_like(y)
         r = model.rates(n / V, T)
         dn = V * (model.nu.T @ r)
         Q_rx = V * float(np.dot(-model.dH, r))
@@ -260,9 +276,9 @@ def simulate(
         else:
             _, Q_cool = jacket(T, V, Q_rx, Q_sens)
             dT = (Q_rx + Q_sens - Q_cool) / (p.rho * V * p.cp)
-            if T_boil is not None and T >= T_boil and dT > 0:
-                dT = 0.0  # boiling: surplus heat goes into evaporation
-        return np.concatenate([dn, [dV, dT]])
+            if T_boil is not None and dT > 0:
+                dT *= heating_fraction(T)  # boiling: surplus heat goes into evaporation
+        return scale * np.concatenate([dn, [dV, dT]])
 
     n_scale = max(float(n0.sum()), float(F_feed.sum()) * t_dose, 1e-30)
     atol = np.concatenate([np.full(ns, 1e-9 * n_scale), [1e-12 * V_final, 1e-6]])
@@ -391,7 +407,7 @@ def simulate(
         T_j = np.clip(T - (Q_rx + Q_sens) / ua - gain * (T - T_p), T_jacket_min, T_j_max)
         Q_cool = ua * (T - T_j)
         if T_boil is not None:
-            Q_evap = np.where(T >= T_boil - 1e-3, np.maximum(Q_rx + Q_sens - Q_cool, 0.0), 0.0)
+            Q_evap = np.maximum(Q_rx + Q_sens - Q_cool, 0.0) * (1.0 - heating_fraction(T))
     rate_key = np.maximum(-model.nu[:, k], 0.0) @ r
     valid = (C[k] > 1e-9 * (n_key_total / V_final)) & (rate_key > 0)
     tau = np.full_like(t, np.inf)

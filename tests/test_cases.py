@@ -3,11 +3,12 @@
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from ullage.engine import run_study
 from ullage.kinetics import KineticModel, simulate
-from ullage.schema import Study
+from ullage.schema import Study, Uncertain
 
 T2 = Path(__file__).resolve().parents[1] / "cases" / "t2_mcmt"
 pytestmark = pytest.mark.slow
@@ -64,6 +65,70 @@ def test_t2_published_jacket_cannot_hold_422K_at_plant_scale(t2):
     assert t2.critical["F1"].status == "at"
     assert 0.5 < t2.critical["F1"].V < 2.0
     assert t2.at("F1", 4.0).quantities["heat_ratio"] == pytest.approx(1.66, abs=0.05)
+
+
+# --------------------------------------------------------------------------- #
+# Morton Yellow 96 (calibrated kinetics; see cases/morton_y96/SOURCE.md)
+# --------------------------------------------------------------------------- #
+
+MORTON = Path(__file__).resolve().parents[1] / "cases" / "morton_y96"
+
+
+@pytest.fixture(scope="module")
+def morton():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("morton_analyse", MORTON / "analyse.py")
+    an = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(an)
+    study = Study.from_yaml(MORTON / "study.yaml")
+    return an, study, run_study(study)
+
+
+def test_morton_calibration_matches_the_csb_observations(morton):
+    from ullage.kinetics import R_GAS
+
+    an, study, scan = morton
+    rx, C = study.recipe.reactions[0], study.recipe.initial
+    dT_ad = scan.analysis.iso.dT_ad
+    assert dT_ad == pytest.approx(173.0, abs=0.1)  # RC1: 40 °C -> 213 °C
+    # Fit target: batch sheet "exotherm from 90 to 110 °C over 10 minutes" -> 2 K/min at 100 °C
+    assert dT_ad * rx.k_ref.nominal * C["EHA"] * 60 == pytest.approx(2.0, rel=1e-3)
+    # Not fitted: Chilworth Dewar from 90 °C reached maximum rate in "clearly less than an hour"
+    for Ea in (rx.Ea.params["low"], rx.Ea.params["high"]):
+        rate90 = dT_ad * rx.k_ref.nominal * C["EHA"] * math.exp(-Ea / R_GAS * (1 / 363.15 - 1 / rx.T_ref))
+        assert R_GAS * 363.15**2 / (Ea * rate90) < 3600.0
+
+
+def test_morton_flagged_class_5_from_lab_scale(morton):
+    _, study, scan = morton
+    assert scan.critical["F2"].status == "lab"
+    for V in [study.lab.V_working, *study.plant.scales]:
+        r = scan.at("F2", V)
+        assert r.verdict == "FAIL" and r.quantities["class"] == 5
+        assert r.quantities["MTSR_K"] - 273.15 == pytest.approx(263.0, abs=0.5)
+
+
+def test_morton_cooling_margin_shrinks_with_each_scale_step(morton):
+    an, study, scan = morton
+    T_nr = [an.no_return(study, scan.analysis, V) for V in an.SCALES.values()]
+    assert all(a > b for a, b in zip(T_nr, T_nr[1:]))  # pilot -> 1000-gal -> 2000-gal kettle
+    assert T_nr[0] > 110.0 > T_nr[2]  # the 108-110 °C hold is recoverable only at the smallest pilot
+    assert T_nr[-1] == pytest.approx(102.9, abs=0.3)
+
+
+def test_morton_simulations_near_the_runaway_threshold_finish(morton):
+    # Regression: a jump in the abort switch or the boiling cap could trap LSODA indefinitely.
+    an, study, scan = morton
+    for T0 in np.arange(115.0, 130.0, 0.5):
+        an.cooling_from(study, scan.analysis, 80 * an.GAL, float(T0))
+    fast = study.recipe.reactions[0].k_ref.nominal * 8
+    rx = study.recipe.reactions[0].model_copy(update={"k_ref": Uncertain(nominal=fast)})
+    hot = study.model_copy(update={"recipe": study.recipe.model_copy(update={"reactions": [rx]})})
+    boiled = run_study(hot)
+    assert boiled.at("F1", max(study.plant.scales)).verdict == "FAIL"
+    sim = boiled.contexts[max(study.plant.scales)].sim
+    assert sim.boiled and sim.T.max() == pytest.approx(study.recipe.MTT, abs=1e-3)  # capped at boiling
 
 
 def test_open_data_time_to_runaway_matches_observed_order(t2_open):

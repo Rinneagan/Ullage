@@ -1,0 +1,85 @@
+# Morton International, Paterson NJ, 8 Apr 1998: Automate Yellow 96 dye (validation case 2)
+#
+# Sources (page numbers are the printed page numbers):
+#   [CSB]  US CSB Investigation Report 1998-06-I-NJ, "Chemical Manufacturing Incident,
+#          Morton International, Inc., Paterson NJ" (approved 16 Aug 2000).
+#   [TR]   US CSB public meeting transcript on the Morton investigation (Neal R. Gross transcript),
+#          testimony of R. Wedlich (Chilworth Technology), transcript page numbers.
+#   [CAMEO] NOAA CAMEO Chemicals / USCG CHRIS data sheet for 2-ethylhexylamine.
+#   [STO]  F. Stoessel, Thermal Safety of Chemical Processes, 2nd ed., Wiley-VCH (2020), Sec. 10.3.
+# Labels: SOURCED (stated in a source), DERIVED (computed from sourced values plus stated
+# assumptions), CALIBRATED (fitted to a CSB process observation), ASSUMED (no source).
+# No kinetic model of this reaction has been published. Full notes: cases/morton_y96/SOURCE.md.
+
+name: "Morton Yellow 96 (1998 runaway) - calibrated kinetics"
+description: >
+  o-nitrochlorobenzene (A) + 2 2-ethylhexylamine (B) -> Yellow 96 + amine hydrochloride, run as a
+  full batch with staged heating in a glass-lined kettle. The heat of reaction and the onset
+  temperatures are from the CSB's calorimetry; the rate constant is calibrated to the batch sheet;
+  batch quantities and jacket data are assumed. Validation question: does Ullage flag the process,
+  and does it show the cooling margin shrinking from the 1000-gal to the 2000-gal kettles?
+
+recipe:
+  T_process: 90 °C        # SOURCED [CSB p.46]: batch sheet "carefully heat batch to 90°C ... DO NOT overheat"
+  MTT: 169 °C             # SOURCED [CAMEO]: normal boiling point of 2-EHA; [CSB p.20] vent open, atmospheric.
+                          # Lower bound for the mixture's bubble point (o-NCB boils at 246 °C).
+  system: open            # [CSB p.20, p.32]: refluxing to a condenser; residual 2-EHA boiled during the runaway
+  completion: 0.99
+  hold_time: 8 h          # SOURCED [CSB p.21]: "expected reaction time for a batch was 6 to 8 hours"
+  properties:
+    rho: 926 kg/m3        # DERIVED: ideal mixing of o-NCB (1.35 g/mL) and 2-EHA (0.789 g/mL [CAMEO]) at 1 : 2.2
+    cp: 2000 J/kg/K       # ASSUMED: measured in the RC1 [TR p.52] but the value was not reported
+    mu: 1 mPa*s           # ASSUMED
+    k: 0.14 W/m/K         # ASSUMED
+  initial:                # ASSUMED molar ratio A : B = 1 : 2.2 (amine is also the HCl acceptor;
+    oNCB: 2096 mol/m3     #   [CSB p.32, p.67] "residual 2-EHA" confirms excess amine). DERIVED from the ratio,
+    EHA: 4611 mol/m3      #   molar masses 157.55 / 129.25 g/mol and the densities above.
+  reactions:
+    - name: Yellow 96 synthesis
+      stoich: {oNCB: -1, EHA: -2, Y96: 1, EHA_HCl: 1}
+      orders: {oNCB: 1, EHA: 1}          # ASSUMED: SNAr, first order in each reactant
+      k_ref: {dist: lognormal, median: 4.178e-8 m3/mol/s, gsd: 2.0}
+        # CALIBRATED [CSB p.46]: batch sheet "batch will exotherm from 90°C-110°C over 10 minutes"
+        # -> initial adiabatic rate 2 K/min at 100 °C = dT_ad * k * C_B0. The plant had some cooling
+        # and some conversion, so the adiabatic rate was likely higher; gsd 2 covers a factor 4 (95 %).
+      T_ref: 100 °C
+      Ea: {dist: uniform, low: 60 kJ/mol, high: 90 kJ/mol}   # ASSUMED range
+      dH: -152.9 kJ/mol   # DERIVED: dT_ad = 173 K SOURCED [TR p.54], RC1 "40 °C ... up to 213 °C";
+                          #   dH = -dT_ad * rho * cp / C_A0 (depends on the assumed cp and ratio)
+  decomposition:          # Yellow 96 decomposition onset 195 °C SOURCED [CSB p.29, Carius tube]
+    q_ref: 10 W/kg        # ASSUMED: onset taken as the 10 W/kg detection limit, as in [STO Fig. 10.8]
+    T_ref: 195 °C
+    Ea: 100 kJ/mol        # ASSUMED (decomposition kinetics not reported). T_D24 = 109-161 °C for Ea =
+                          #   50-200 kJ/mol; every value is below MTT, so the class does not depend on it.
+
+lab:                      # The CSB's RC1 heat-flow calorimeter [TR p.51-52]: 2-litre jacketed glass reactor
+  V_working: 2 L
+  N: 600 rpm              # ASSUMED
+  H_over_T: 1.0
+  impeller: {type: pitched_blade, D_over_T: 0.4}   # ASSUMED
+  jacket:                 # ASSUMED: thermostat oil at 20 °C through a 4 mm glass wall
+    T_coolant_min: 20 °C
+    h_jacket: 500 W/m2/K
+    wall_thickness: 4 mm
+    wall_k: 1.0 W/m/K
+
+plant:
+  # SOURCED [CSB p.36]: Ringwood pilot batches 80-425 gal, "able to control the exothermic reaction".
+  # SOURCED [CSB p.14, p.45]: 1000-gal kettles 1990-96 (batches 1-24); 2000-gal kettles from 1996
+  # (batches 25-32) with the batch size increased by about 9 %.
+  # ASSUMED: 800 gal of batch in the 1000-gal kettle, so 872 gal (x 1.09) in the 2000-gal kettle.
+  scales: [80 gal, 425 gal, 800 gal, 872 gal]
+  scaleup_rule: constant_P_per_V
+  vessel:
+    H_over_T: 0.54        # DERIVED: K-7 inside diameter 78 in [CSB p.14] holds 872 gal at H/T = 0.54
+                          #   (flat-base approximation). Geometric similarity is applied to every scale.
+    impeller: {type: retreat_curve, D_over_T: 0.6}   # ASSUMED: typical glass-lined agitator [CSB p.15]
+    jacket:
+      T_coolant_min: 20 °C   # ASSUMED cooling-water temperature (not recorded [CSB p.30])
+      h_jacket: 1000 W/m2/K  # ASSUMED
+      wall_thickness: 2 mm   # DERIVED equivalent: ~1.5 mm glass (k ~ 1) + 15/16 in steel shell [CSB p.14]
+      wall_k: 1.0 W/m/K      #   (k ~ 50) have the resistance of 2 mm at k = 1 W/m/K
+
+uncertainty:
+  samples: 200
+  seed: 1

@@ -302,10 +302,20 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 | **v0.1** | 3–5 | Schema, geometry, power/blend/heat correlations, batch+semibatch ODE, F1, F2, F3, F8, deterministic scan, CLI text output | Methods §2–3 |
 | **v0.2** | 6–7 | Meso/micromixing (F4, F5) + competitive-consecutive kinetics; Bourne / Villermaux–Dushman cases | **RQ1** |
 | **v0.3** ✅ | 8–9 | Monte Carlo, P(fail) curves, V_crit distribution, Sobol | **RQ3** |
-| **v0.4** (T2 ✅) | 10–11 | T2 MCMT case, Bechamp case, HTML report | **RQ2, RQ4** |
+| **v0.4** (T2 ✅, Morton ✅) | 10–11 | T2 MCMT case, Bechamp case, HTML report | **RQ2, RQ4** |
 | **v0.5** | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
 | **v1.0** | 14–16 | Docs, correlation table, benchmark dataset release, Zenodo DOI | Submission + JOSS paper |
 
+> **v0.4, Morton case (2026-12-03):** `cases/morton_y96/` reconstructs the 1998 Morton Yellow 96 runaway
+> from the CSB report and public-meeting transcript. No kinetic model is published, so the rate constant is
+> calibrated to the batch sheet ("exotherm from 90–110 °C over 10 minutes"); the 173 K adiabatic rise and
+> the onsets are measured. Class 5 from lab scale (does not depend on the calibration). With the calibrated
+> kinetics, the highest recoverable start temperature falls 120 → 108 → 103.5 → 102.9 °C from the 80-gal
+> pilot to the 2000-gal kettle, consistent with the batch history; geometric similarity understates the
+> CSB's 10 % loss of area per gallon (2.8 %). Engine: the abort switch and the boiling cap are now
+> continuous ramps (`ABORT_RAMP_K`, `BOIL_RAMP_K`); the jumps could trap LSODA. New gaps: real vessel lists
+> per scale, staged heating. See `cases/morton_y96/SOURCE.md`.
+>
 > **v0.4, T2 case (2026-12-02):** `cases/t2_mcmt/` reconstructs the 2007 T2 Laboratories runaway
 > with the published kinetic model (Willey et al. 2011; Fogler 2020, Ex. 13-6) and the CSB record, plus
 > an open-data version with assumed kinetics. Ullage flags the process as Stoessel class 5 from lab scale
