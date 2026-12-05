@@ -254,6 +254,8 @@ retreat-curve circulation number (0.4); validity range Re ≥ 400 of the jacket 
 | Verschuren (RQ1): RMS error 0.034; rise +0.078 and +0.050 vs +0.050 measured, 6 → 44 L at constant P/V | Rushton circulation number 2.1 (ratio 3) | Nc = 1.40, 1.95, 2.10, 2.80 (ratio 2, flow number 0.65, base, ratio 4): RMS 0.034–0.036, bias +0.022 to +0.027, rises +0.077 to +0.078 and +0.049 to +0.050. The feed path is in circulation times, so Nc cancels to first order | no |
 | Verschuren, Pfaudler vessel | retreat-curve Nc 0.4 | case input from the same thesis (vessel-specific, measured by LDV in that vessel) | no (case input, sourced) |
 | Verschuren scenario: F4 critical scale 843 L | Rushton Nc; F4 factor 80 (project default) | t_c ∝ 1/Nc, so this scale moves with Nc and with the factor | **yes**: report F4 critical scales as illustrations, not results |
+| Fournier (RQ1): scale change at constant P/V and tip speed; RMS 0.114 | Rushton circulation number 2.1 | Nc = 1.4, 2.1, 2.8: X_S for runs 1, 9, 7 unchanged to 4 decimals (one dissipation ratio at the feed; the element volume does not matter here) | no |
+| Fournier: F4 conservative against the measured critical feed times | Rushton Nc; F4 factor 80 | t_c ∝ 1/Nc. At Nc 2.8 the 20 L limit at 4.64 rev/s is 111 s, still above the measured 70–110 s | no, but the margin at 4.64 rev/s is small |
 | Acetic anhydride cross-check: accumulation 21.2 % vs 20 %, 27.8 vs 27.6 °C | none: plant U from the published UA | - | no |
 | Example study (illustration only) | pitched-blade C (verified, but extrapolated beyond its fitted Re range) | see "Consequence" above: F1 critical scale moves ~3× over C 0.35–1.0 | illustration only; the Monte Carlo varies C |
 

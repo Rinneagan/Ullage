@@ -4,7 +4,15 @@ Version numbers follow the roadmap stages in `docs/architecture.md`. Dates are c
 
 ## Unreleased
 
+### Validation
+- `cases/fournier_dushman/`: second mixing data set for RQ1, the iodide–iodate reaction in geometrically similar
+  1 and 20 L Rushton tanks (Fournier, Falk & Villermaux 1996), with values read from the paper's figures. Scale
+  effect reproduced; absolute segregation index off by RMS 0.114; F4 conservative against the measured critical
+  feed times. Regression tests in `tests/test_mixing.py`. Library code unchanged.
+
 ### Paper
+- Section 3.2: the Fournier case, Table 5 and Figure 3. Later tables and figures renumbered in order of first
+  citation (Monte Carlo Table 6 and Figure 4, acetic anhydride Table 7, defaults Table 8 and Figure 5).
 - `paper/scripts/`: Monte Carlo runs for RQ3 (500 samples per case, saved to `paper/results/`), a bootstrap
   summary of their stability, the sensitivity of the critical scales to the project-default limits, and the
   paper figures (`pip install -e .[paper]` for matplotlib). Library code unchanged.

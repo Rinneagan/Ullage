@@ -9,7 +9,7 @@ Ullage measures how much margin a process has left at every vessel size before
 something fails, and **at what scale** it first fails.
 
 > Status: **in development** (version 0.3.0; roadmap stages v0.1–v0.3 done, v0.4 under way).
-> Checked against two historical incidents, one set of mixing experiments and one industrial scale-up prediction (see [Validation cases](#validation-cases)), but not validated
+> Checked against two historical incidents, two sets of mixing experiments and one industrial scale-up prediction (see [Validation cases](#validation-cases)), but not validated
 > for real use. Do not use it for real safety decisions.
 
 ## What it checks
@@ -121,6 +121,7 @@ the central value).
 | T2 Laboratories, 2007 | Runaway after cooling failure; 4 deaths | With the published kinetic model (Willey et al. 2011; Fogler 2020, Ex. 13-6): flagged Stoessel class 5 from lab scale; reproduces the published no-cooling runaway time (3.64 h vs. ~3.6 h); lab-vs-plant cooling consistent with the CSB record | [cases/t2_mcmt/SOURCE.md](cases/t2_mcmt/SOURCE.md) |
 | Morton International, 1998 | Runaway after moving to larger kettles; 9 injured | Calibrated kinetics (no published model): flagged class 5 from lab scale using only measured calorimetry; the highest recoverable temperature falls from 120 °C (80-gal pilot) to 103 °C (2000-gal kettle), below the batch sheet's 108–110 °C hold, consistent with the batch history | [cases/morton_y96/SOURCE.md](cases/morton_y96/SOURCE.md) |
 | Verschuren (2001), third Bourne reaction | Mixing-sensitive selectivity measured in 6, 19 and 44 L Rushton vessels and a 6 L glass-lined vessel | F5 reproduces the measured loss of selectivity from 6 to 44 L at constant P/V (ethanol yield +0.05 measured; +0.05 and +0.08 predicted), which a uniform-mixing model misses; absolute ethanol yields RMS error 0.034, biased high (conservative) | [cases/verschuren_bourne3/SOURCE.md](cases/verschuren_bourne3/SOURCE.md) |
+| Fournier et al. (1996), iodide–iodate reaction | Micromixing measured in geometrically similar 1 and 20 L Rushton tanks, feed in the impeller discharge; feed-time series | No change in segregation from 1 to 20 L at constant P/V, as measured (within ±0.01); at equal tip speed +0.034 to +0.037 predicted, +0.019 to +0.034 measured. F4's 80 circulation times is conservative (the measured feed-time effect is gone by 13–59). Absolute values poor: RMS error 0.114 in X_S, sign depending on the acid concentration | [cases/fournier_dushman/SOURCE.md](cases/fournier_dushman/SOURCE.md) |
 | Pereira (2021, Hovione), acetic anhydride hydrolysis | DynoChem prediction of a 30 min feed into a 2500 L reactor with a 25 °C jacket (model, not plant data) | Peak accumulation 21.2 % vs 20 %; 27.8 °C vs 27.6 °C at the end of the feed; with the 2 h 13 min feed, 5.7 % vs the 5 % target | [cases/hovione_ac2o/SOURCE.md](cases/hovione_ac2o/SOURCE.md) |
 
 ## Project documents

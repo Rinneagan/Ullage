@@ -4,8 +4,9 @@
 
 Figure 1  Use of each limit against vessel size (deterministic screen of every case).
 Figure 2  Predicted against measured ethanol yield, and the 6 -> 44 L pairs at constant P/V (RQ1).
-Figure 3  P(fail) against vessel size from the Monte Carlo (needs rq3_monte_carlo.py first).
-Figure 4  Critical scale against the project-default limits (needs defaults_sensitivity.py first).
+Figure 3  Iodide-iodate in 1 and 20 L tanks: predicted against measured X_S, and run 1 vs run 9 (RQ1).
+Figure 4  P(fail) against vessel size from the Monte Carlo (needs rq3_monte_carlo.py first).
+Figure 5  Critical scale against the project-default limits (needs defaults_sensitivity.py first).
 
 Requires matplotlib (pip install -e .[paper]).
 """
@@ -196,7 +197,7 @@ def figure_bourne() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Figure 3: P(fail) from the Monte Carlo
+# Figure 4: P(fail) from the Monte Carlo
 # --------------------------------------------------------------------------- #
 
 
@@ -246,11 +247,11 @@ def figure_pfail() -> None:
         ax.set_ylim(-0.02, 1.02)
         ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     axes[0].set_ylabel("P(fail), 500 samples")
-    save(fig, "fig3_p_fail")
+    save(fig, "fig4_p_fail")
 
 
 # --------------------------------------------------------------------------- #
-# Figure 4: critical scale against the project-default limits
+# Figure 5: critical scale against the project-default limits
 # --------------------------------------------------------------------------- #
 
 
@@ -286,13 +287,68 @@ def figure_defaults() -> None:
     axes[0].set_title("(a) Bourne, F4", loc="left")
     axes[1].set_title("(b) Bourne, F5", loc="left")
     axes[2].set_title("(c) T2, F1", loc="left")
-    save(fig, "fig4_defaults")
+    save(fig, "fig5_defaults")
+
+
+# --------------------------------------------------------------------------- #
+# Figure 3: iodide-iodate in 1 and 20 L tanks (Fournier et al. 1996), RQ1
+# --------------------------------------------------------------------------- #
+
+
+def figure_fournier() -> None:
+    path = ROOT / "cases" / "fournier_dushman" / "analyse.py"
+    spec = importlib.util.spec_from_file_location("fournier_analyse", path)
+    a = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(a)
+    base = yaml.safe_load((ROOT / "cases" / "fournier_dushman" / "study.yaml").read_text(encoding="utf-8"))
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 3.3), constrained_layout=True,
+                                   gridspec_kw={"width_ratios": [1, 1.1]})
+    # (a) every run, k at the bulk ionic strength. Colour: acid concentration; shape: tank.
+    lim = (0.0, 1.0)
+    ax1.fill_between(lim, [lim[0] - a.READING_ERROR, lim[1] - a.READING_ERROR],
+                     [lim[0] + a.READING_ERROR, lim[1] + a.READING_ERROR], color="#efefef", lw=0)
+    ax1.plot(lim, lim, color=INK2, lw=0.9)
+    for run, fig_, pts in a.DATA:
+        tank, *_, C_H, _ = a.RUNS[run]
+        color = COLOR["F1"] if C_H >= 0.4 else COLOR["F4"]
+        marker = "o" if tank == "1 L" else "s"
+        ax1.scatter([x for _, x in pts], [a.predict(base, run, N) for N, _ in pts], s=16, color=color,
+                    marker=marker, edgecolors="white", linewidths=0.6, zorder=3)
+    handles = [matplotlib.lines.Line2D([], [], ls="", color=c, marker=m, ms=4.5, mec="white", mew=0.6)
+               for c, m in ((COLOR["F1"], "o"), (COLOR["F4"], "o"), (INK2, "s"))]
+    ax1.legend(handles, ["Acid 0.4-4 mol/L", "Acid 0.02-0.08 mol/L", "20 L tank"],
+               loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=3, handletextpad=0.2, columnspacing=0.8)
+    ax1.set(xlim=lim, ylim=lim, xlabel="Measured X_S", ylabel="Predicted X_S")
+    ax1.set_aspect("equal")
+    ax1.set_title("(a) 10 runs, 68 points, 1 and 20 L", loc="left")
+
+    # (b) run 1 (1 L) and run 9 (20 L) against mean dissipation, measured and predicted
+    run1 = {f: pts for r, f, pts in a.DATA if r == "run 1"}
+    run9 = next(pts for r, f, pts in a.DATA if r == "run 9")
+    # The two predicted curves coincide where they overlap: the 20 L line is drawn wide, the 1 L one dashed on top.
+    for tank, run, color, style, lw in (("20 L", "run 9", COLOR["F1"], "-", 3.2), ("1 L", "run 1", COLOR["F5"], "--", 1.6)):
+        Ns = np.geomspace(2.5, 29, 7) if tank == "1 L" else np.geomspace(0.76, 4.1, 7)
+        ax2.plot([a.mean_eps(tank, N) for N in Ns], [a.predict(base, run, N) for N in Ns], style, color=color,
+                 lw=lw, label=f"Ullage, {tank}", zorder=2)
+    ax2.plot([a.mean_eps("1 L", N) for N, _ in run1["Fig. 11"]], [x for _, x in run1["Fig. 11"]], "o",
+             color=COLOR["F5"], ms=4.5, mec="white", mew=0.6, label="1 L, run 1 (Fig. 11)", zorder=3)
+    ax2.plot([a.mean_eps("1 L", N) for N, _ in run1["Fig. 8"]], [x for _, x in run1["Fig. 8"]], "o",
+             color=COLOR["F5"], ms=4.5, mfc="white", label="1 L, run 1 (Fig. 8)", zorder=3)
+    ax2.plot([a.mean_eps("20 L", N) for N, _ in run9], [x for _, x in run9], "s", color=COLOR["F1"], ms=4.5,
+             mec="white", mew=0.6, label="20 L, run 9 (Fig. 12)", zorder=3)
+    ax2.set_xscale("log")
+    ax2.set(xlabel="Mean dissipation ε̄ (W/kg)", ylabel="X_S", ylim=(0, 0.55))
+    ax2.legend(loc="upper right", ncol=1, handlelength=1.6)
+    ax2.set_title("(b) Same chemistry in both tanks", loc="left")
+    save(fig, "fig3_fournier")
 
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    which = set(sys.argv[1:]) or {"1", "2", "3", "4"}
-    for key, fn in (("1", figure_limits), ("2", figure_bourne), ("3", figure_pfail), ("4", figure_defaults)):
+    which = set(sys.argv[1:]) or {"1", "2", "3", "4", "5"}
+    for key, fn in (("1", figure_limits), ("2", figure_bourne), ("3", figure_fournier), ("4", figure_pfail),
+                    ("5", figure_defaults)):
         if key in which:
             print(f"Figure {key}")
             fn()

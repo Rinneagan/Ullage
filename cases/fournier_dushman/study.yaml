@@ -1,0 +1,68 @@
+# Validation case: iodide-iodate (Villermaux-Dushman) micromixing test reaction in Rushton-stirred
+# tanks of 1 and 20 L (Fournier, Falk & Villermaux 1996). Sources, data and assumptions: SOURCE.md.
+# Validation against the measured segregation indices: analyse.py.
+#
+# This file is the scale-up scenario built on the case: run 1 chemistry in the 1 L tank (0.88 L charge)
+# at 8 rev/s, scaled at constant P/V to the 20 L tank of the same study (16 L charge) and on to plant
+# sizes, feeding in the impeller discharge (feed point <2>).
+
+name: Iodide-iodate test reaction, Rushton turbine (Fournier et al. 1996)
+description: >
+  Sulphuric acid is fed into a borate buffer holding iodide and iodate. Neutralisation of borate
+  (instantaneous) competes with the Dushman reaction 5 I- + IO3- + 6 H+ -> 3 I2, which is fast but finite.
+  Poor micromixing at the feed point makes iodine. Geometrically similar tanks, six-blade Rushton turbine.
+
+recipe:
+  T_process: 25 °C           # ASSUMED: "ambient temperature" [F96 p.5056]; rate law has no temperature term
+  MTT: 100 °C                # water, open vessel
+  system: open
+  hold_time: 1 min           # analysed "within a minute after the end of the reaction" [F96 p.5057]
+  properties:                # water at 25 °C (dilute solutions)
+    rho: 997 kg/m3
+    cp: 4180 J/kg/K
+    mu: 0.89 mPa*s
+    k: 0.61 W/m/K
+  initial:                   # run 1 [F96 Table 4]
+    H2BO3-: 89 mol/m3        # borate 8.9e-2 mol/L
+    I-: 11.6 mol/m3          # iodide 1.16e-2 mol/L
+    IO3-: 2.33 mol/m3        # iodate 2.33e-3 mol/L
+  feed:
+    concentrations: {H+: 4000 mol/m3}      # C_H+ = 4 mol/L (sulphuric acid) [F96 Table 4]
+    volume_fraction: 0.0011351             # 1 mL into 0.88 L: 1/881 of the final volume [F96 Table 4]
+    dosing_time: 216 s                     # ASSUMED: longest feed time of Fig. 3, above the critical feed time
+  reactions:
+    - name: neutralisation (main)
+      stoich: {H+: -1, H2BO3-: -1, H3BO3: 1}
+      k_ref: 1e8 m3/mol/s                # ASSUMED: "instantaneous" [F96 p.5055]; diffusion-controlled value
+      T_ref: 25 °C
+      Ea: 0 J/mol
+      dH: -40 kJ/mol                     # ASSUMED; affects only F1/F2 (adiabatic rise below 0.1 K)
+    - name: Dushman reaction (side)
+      stoich: {H+: -6, I-: -5, IO3-: -1, I2: 3}
+      orders: {H+: 2, I-: 2, IO3-: 1}    # r = k C_I-^2 C_IO3- C_H+^2 [F96 Eq. 7]
+      k_ref: 1.276e8 L**4/mol**4/s       # DERIVED: log k = 9.28 - 3.66 sqrt(I) [F96 Eq. 8] at the bulk
+                                         #   ionic strength of run 1, I = 0.103 mol/L (analyse.py)
+      T_ref: 25 °C
+      Ea: 0 J/mol
+      dH: -50 kJ/mol                     # ASSUMED; affects only F1/F2
+
+lab:
+  V_working: 0.881 L         # 0.88 L charge + 1 mL acid [F96 Table 4]
+  N: 480 rpm                 # 8 rev/s: scenario value inside the measured range (2.5-29 rev/s)
+  H_over_T: 0.836            # H = 0.092 m, T = 0.110 m [F96 Table 6]
+  impeller: {type: rushton, D_over_T: 0.3333, Np: 5.5}   # D = T/3; Np = 5.5 measured [F96 Fig. 2, p.5058]
+  feed_point:
+    eps_ratio: 4.0           # feed point <2>, impeller discharge: local/mean dissipation 4 [F96 p.5060, from Nagata 1975]
+  jacket:
+    T_coolant_min: 15 °C
+
+plant:
+  scales: [16.018 L, 1 m3, 10 m3]   # 20 L tank (16 L charge + 18 mL acid) [F96 Tables 5, 6], then plant sizes
+  scaleup_rule: constant_P_per_V
+  vessel:
+    H_over_T: 0.851          # H = 0.245 m, T = 0.288 m [F96 Table 6]
+    impeller: {type: rushton, D_over_T: 0.3333, Np: 5.5}
+    feed_point:
+      eps_ratio: 4.0
+    jacket:
+      T_coolant_min: 15 °C

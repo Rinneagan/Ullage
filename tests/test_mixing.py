@@ -224,3 +224,71 @@ def test_mixing_factors_act_on_circulation_time_and_engulfment():
     # response is not monotonic: a faster rate also moves engulfment into the low-dissipation bulk region,
     # and selectivity falls between factors 0.5 and 1.5 before rising; see docs/verification.md.)
     assert lab(uniform=True, engulfment_factor=1.5).feed_zone_direct() > lab(uniform=True).feed_zone_direct()
+
+
+# -- second mixing case: iodide-iodate, 1 and 20 L (Fournier et al. 1996) ------- #
+
+FOURNIER = Path(__file__).resolve().parents[1] / "cases" / "fournier_dushman"
+
+
+@pytest.fixture(scope="module")
+def fournier():
+    spec = importlib.util.spec_from_file_location("fournier_analyse", FOURNIER / "analyse.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod, yaml.safe_load((FOURNIER / "study.yaml").read_text(encoding="utf-8"))
+
+
+def test_fournier_kinetics_and_inputs(fournier):
+    mod, base = fournier
+    # [F96 Eqs. 8-9]: the two branches meet at I = 0.16 mol/L
+    assert math.log10(mod.dushman_k(0.16 - 1e-12)) == pytest.approx(math.log10(mod.dushman_k(0.16)), abs=0.01)
+    I1 = mod.ionic_strength(*mod.RUNS["run 1"][1:4])
+    assert I1 == pytest.approx(0.10293)
+    study = Study.model_validate(base)
+    assert study.recipe.reactions[1].k_ref.nominal == pytest.approx(mod.dushman_k(I1) * 1e-12, rel=1e-3)  # L^4 -> m^12
+    assert mod.y_total_segregation(2.33e-3, 8.9e-2) == pytest.approx(0.1358, abs=1e-4)  # [F96 Eq. 15]
+    # Equal mean dissipation in geometrically similar tanks: N_20 / N_1 = (D_1 / D_20)^(2/3)
+    eps1, eps20 = mod.mean_eps("1 L", 8.0), mod.mean_eps("20 L", 8.0 * (0.037 / 0.096) ** (2 / 3))
+    assert eps20 / eps1 == pytest.approx(0.88 / 16.0 * (0.096 / 0.037) ** 3, rel=1e-9)  # 0.96: the charges are not exactly ~T^3
+
+
+@pytest.mark.slow
+def test_fournier_scale_effect_matches_at_constant_P_per_V(fournier):
+    # Same chemistry in both tanks (run 1, run 9). At equal mean dissipation, feeding in the impeller
+    # discharge, Ullage predicts the same X_S in both tanks; measured (Fig. 11 vs Fig. 12) within 0.01.
+    mod, base = fournier
+    x1, x20 = mod.predict(base, "run 1", 3.4 / 0.5297), mod.predict(base, "run 9", 3.4)
+    assert x20 - x1 == pytest.approx(0.0, abs=0.005)
+    assert x20 == pytest.approx(0.352, abs=0.003)
+    # Equal tip speed: less dissipation in 20 L; measured +0.021, Ullage +0.037 (SOURCE.md)
+    assert mod.predict(base, "run 1", 3.4 / 0.3854) == pytest.approx(0.315, abs=0.003)
+
+
+@pytest.mark.slow
+def test_fournier_absolute_values_regression(fournier):
+    # Not a validation: SOURCE.md reports the absolute error (RMS 0.114). Guards the published numbers.
+    mod, base = fournier
+    assert mod.predict(base, "run 1", 8.0) == pytest.approx(0.326, abs=0.003)
+    assert mod.predict(base, "run 7", 5.86) == pytest.approx(0.009, abs=0.002)
+    assert mod.predict(base, "run 1", 8.0, zone_I=True) == pytest.approx(0.264, abs=0.003)
+
+
+def test_fournier_f4_is_conservative_against_the_measured_feed_times(fournier):
+    mod, _ = fournier
+    # 20 L: X_S constant from about 110 s at 4.64 rev/s and 167 s at 0.76 rev/s [F96 Fig. 4];
+    # F4 fails anything below 80 t_c, which is longer at both speeds.
+    assert 80 * mod.tc("20 L", 4.64) == pytest.approx(148, abs=1) and 80 * mod.tc("20 L", 4.64) > 110
+    assert 80 * mod.tc("20 L", 0.76) > 167
+    # 1 L: 35 s already equals 216 s at 3.1 rev/s [F96 Fig. 3]; F4 asks for 212 s
+    assert 80 * mod.tc("1 L", 3.12) == pytest.approx(212, abs=1)
+
+
+@pytest.mark.slow
+def test_fournier_scenario_verdicts(fournier):
+    from ullage.engine import run_study
+
+    _, base = fournier
+    scan = run_study(Study.model_validate(base))
+    assert scan.critical["F5"].status != "at"  # no selectivity loss at constant P/V with the feed in the discharge
+    assert scan.at("F4", 0.016018).verdict == "WARN" and 0.03 < scan.critical["F4"].V < 0.1

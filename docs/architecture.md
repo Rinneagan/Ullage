@@ -355,6 +355,13 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 > against a user limit `max_time`; warns above 0.8 of it. None of the three has a validation case yet;
 > Zwietering's form and the van't Riet validity range are TODO-verify (docs/verification.md).
 
+> **v0.4, second mixing data set for RQ1 (2026-12-05, later the same day): `cases/fournier_dushman/`.** The
+> user supplied Fournier, Falk & Villermaux (1996); values were read from its figures (the PDF is copyrighted
+> and not in the repository). Iodide–iodate in 1 and 20 L Rushton tanks, feed in the impeller discharge. The
+> scale effect matches (none at constant P/V, +0.034–0.037 vs +0.019–0.034 at equal tip speed); absolute X_S is off
+> (RMS 0.114, sign set by the acid concentration; the ionic strength of the reaction zone is the suspected
+> cause). F4 is conservative against the measured critical feed times. Details in the case's SOURCE.md.
+>
 > **v0.4, second mixing data set for RQ1 (2026-12-05): none found in open sources.** RQ1 still rests on one
 > data set (Verschuren 2001). Searched: open theses and repositories for a mixing-sensitive reaction (Bourne
 > reactions, iodide–iodate) measured in stirred vessels of two or more sizes. Checked and rejected:

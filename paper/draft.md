@@ -136,12 +136,12 @@ source by the author), *cross-checked* (two independent sources agree) or *TODO-
 `docs/verification.md`; the correlation table (`docs/correlations.md`) is generated from the code. Outside a
 correlation's fitted range the result is flagged, not silently extrapolated. Before the results below were
 accepted, each was checked against the values still marked TODO-verify (dependency audit in
-`docs/verification.md`): the T2, Morton, Verschuren (RQ1) and acetic anhydride results do not depend on them
+`docs/verification.md`): the T2, Morton, Verschuren and Fournier (RQ1) and acetic anhydride results do not depend on them
 within the tested ranges; the F4 critical scale does, and is reported as an illustration only.
 
 ### 2.8 Validation cases
 
-Four cases test the framework (Table 3). Each has a `study.yaml` whose every value is labelled SOURCED,
+Five cases test the framework (Table 3). Each has a `study.yaml` whose every value is labelled SOURCED,
 DERIVED or ASSUMED with its page reference, an `analyse.py` that reproduces every number below, and
 regression tests. No parameter was fitted to the outcome being tested, except the Morton rate constant,
 which is calibrated to one batch-sheet observation and is labelled as such.
@@ -153,6 +153,7 @@ which is calibrated to one batch-sheet observation and is labelled as such.
 | T2 Laboratories, 2007 (RQ2) | Would the screen have flagged the process before scale-up? | Published kinetics and UA (Willey et al. 2011; Fogler 2020, Ex. 13-6); CSB report | Incident record; published no-cooling simulation |
 | Morton International, 1998 (RQ2) | Same, and does the cooling margin shrink at each scale step? | CSB calorimetry; rate constant calibrated | Batch history 80-gal pilot → 2000-gal kettle |
 | Third Bourne reaction (RQ1) | Does F5 predict the measured loss of selectivity on scale-up? | Verschuren (2001): 16 Rushton experiments at 6, 19 and 44 L; 5 in a 6 L glass-lined vessel | Measured ethanol yields (read from figures, ±0.005) |
+| Iodide–iodate reaction (RQ1, second data set) | Same, with a different reaction, laboratory and feed position; does F4's feed-time limit hold? | Fournier et al. (1996): 10 runs in geometrically similar 1 and 20 L Rushton tanks, feed in the impeller discharge; feed-time series | Measured segregation index X_S (read from figures, ±0.01) |
 | Acetic anhydride hydrolysis (RQ4 stand-in) | Does the reactor model agree with an industrial scale-up prediction? | Pereira (2021), Hovione: kinetics from calorimetry, 2500 L UA | DynoChem prediction (model, not plant data) |
 
 ---
@@ -213,14 +214,61 @@ Two limits apply. The E-model does not capture the feed-time effect measured at 
 circulation times (0.268 → 0.232 at 1.5 Hz; Ullage 0.237 and 0.236); F4 flags such conditions instead of
 predicting them. And the flow maps are specific to a Rushton turbine at D = T/3.
 
+**Second data set: iodide–iodate in 1 and 20 L tanks.** Fournier et al. (1996) fed sulphuric acid into a borate
+buffer holding iodide and iodate; acid that escapes the instantaneous neutralisation forms iodine by the
+Dushman reaction, and the segregation index X_S is the iodine yield relative to its value under total
+segregation. The two Rushton tanks are geometrically similar (0.88 and 16 L, length scale 2.6) and the feed
+enters the impeller discharge, where the authors take ε/ε̄ = 4. Ullage was run with their kinetics, the rate
+constant evaluated at each run's bulk ionic strength, and no fitted parameter (`cases/fournier_dushman/`).
+
+The absolute values are poor (Figure 3a): over 68 points in 10 runs the RMS error in X_S is 0.114 and the mean
+error +0.046. The error depends on the acid: Ullage gives too much iodine for four of the six runs fed with
+0.4–4 mol/L acid (runs 1, 2, 4 and 9: +0.08 to +0.18 per run; runs 3 and 8 are near zero on average but fall
+too slowly or too fast with speed) and too little for the three fed with 0.02–0.08 mol/L acid in a larger
+volume in the 1 L tank (−0.07 to −0.10). The local dissipation (ε/ε̄ from 1.7 to 8.7, values Fournier et al.
+quote from the literature) moves X_S by at most 0.03 and cannot fix it; the Dushman rate constant moves it by 0.08 per factor 3, but a single factor cannot fix
+errors of both signs. A plausible cause is that the rate constant depends on the ionic strength where the acid
+reacts, which concentrated acid raises and dilute acid lowers. Evaluating it at the feed/bulk mixture at the
+neutralisation point halves the bias (+0.022) and lowers the RMS error to 0.077, but this check was chosen after
+seeing the errors and is not used in the results. The kinetics of this method have been disputed since (Bourne
+2008).
+
+The scale effect is right (Figure 3b, Table 5). With the same chemistry in both tanks (runs 1 and 9), Ullage
+predicts no change between 1 and 20 L at equal mean dissipation, because the feed zone has the same dissipation
+at both sizes; measured, the change is −0.010 to +0.010, inside the reading error. At equal tip speed the
+20 L tank has less dissipation; Ullage predicts +0.034 to +0.037 against +0.019 to +0.034 measured. Fournier
+et al. plot run 1 twice; the second plot (Fig. 8 of the paper) lies 0.04–0.075 higher and would put the 1 L
+tank above the 20 L one. The first (Fig. 11) agrees within 0.01 with an independent 35 s feed series at the
+same speeds, and is used here; both are shown.
+
+**Table 5. Change in X_S from 1 L (run 1) to 20 L (run 9), five 20 L speeds from 1.44 to 4.09 rev/s.**
+
+| Rule | Measured (run 1 from Fig. 11) | Measured (run 1 from Fig. 8) | Ullage |
+|---|---|---|---|
+| Equal mean dissipation (constant P/V) | −0.010 to +0.010 | −0.063 to −0.070 | +0.001 to +0.002 |
+| Equal tip speed | +0.019 to +0.034 | −0.041 to −0.054 | +0.034 to +0.037 |
+
+Together the two data sets show where the scale effect at constant P/V comes from. Fed at the surface (Bourne
+case), the element spends part of a circulation in the low-dissipation bulk, that time grows with the vessel,
+and selectivity falls; fed into the impeller discharge (iodide–iodate), it does not, and selectivity holds.
+Ullage reproduces both through `feed_point`. On absolute values the evidence is weaker: biased high by 0.025
+in one case, and in the other off by up to 0.18 in either direction depending on the acid. F5 compares the
+plant with the lab, so it relies on the change, which both data sets support; its absolute selectivities
+should not be read as predictions.
+
+The feed-time series test F4. In the 1 L tank an 8 s feed (2.6–7.7 circulation times) gives X_S 0.027–0.037
+higher than a 35 s feed, while 35 s (13–39 t_c) and 216 s agree within 0.01; in the 20 L tank X_S stops
+changing at about 15 t_c (0.76 rev/s) and 59 t_c (4.64 rev/s). F4 requires 80 t_c, so it never accepts a feed
+time the data show to be too short, and is conservative by a factor of 1.4 to at least 6.
+
 ### 3.3 Uncertainty (RQ3)
 
 Each case was run with 500 Latin-hypercube samples, seed 1 (`paper/scripts/rq3_monte_carlo.py`; 2.5 to 35 min
 per case on four worker processes). No sample failed numerically. To check that 500 is enough, each percentile
 and probability below was bootstrapped (2000 resamples; `rq3_summary.py`): the 95 % intervals are given in
-Table 7. Figure 3 shows P(fail) against volume.
+Table 6. Figure 4 shows P(fail) against volume.
 
-**Table 7. Monte Carlo results, 500 samples. Brackets: bootstrap 95 % interval of the estimate.**
+**Table 6. Monte Carlo results, 500 samples. Brackets: bootstrap 95 % interval of the estimate.**
 
 | Case, check | Critical scale: median [5–95 %] | P(fail) | Main driver (S₁, ρ) |
 |---|---|---|---|
@@ -262,7 +310,7 @@ interim benchmark, Ullage was run on an industrial scale-up prediction made at H
 with kinetics fitted to reaction calorimetry (E_a 55.2 kJ/mol, ΔH −57.9 kJ/mol) and the plant UA
 (2918.8 W/K) from a measurement at 1500 L.
 
-**Table 5. Acetic anhydride, 2500 L.**
+**Table 7. Acetic anhydride, 2500 L.**
 
 | | Ullage | DynoChem (Pereira 2021) |
 |---|---|---|
@@ -279,13 +327,13 @@ comparison of two models with the same kinetics, not a validation against plant 
 
 ### 3.5 Sensitivity to the project-default limits
 
-Several limits are screening choices, not literature values (Table 6). None of them changes a simulation; each
+Several limits are screening choices, not literature values (Table 8). None of them changes a simulation; each
 is a threshold on a quantity the screen computes at every size, so each case was scanned once and the scale at
 which the quantity crosses each threshold was interpolated in log V (`paper/scripts/defaults_sensitivity.py`;
 at the default limits this reproduces the engine's critical scales: 843 L, 13.2 L, and 877 L against 881 L
 for T2 F1).
 
-**Table 6. Critical (FAIL) or first-warning scale against each project-default limit.**
+**Table 8. Critical (FAIL) or first-warning scale against each project-default limit.**
 
 | Limit (default) | Case | Values tried → scale |
 |---|---|---|
@@ -321,10 +369,14 @@ PNG and PDF in `paper/figures/`.
   jacket is at the process temperature, so above the lab the ratio is infinite at every size.
 - **Figure 2** (`fig2_bourne_selectivity`). (a) Predicted against measured ethanol yield for the 16 Rushton
   experiments, with the feed path and with the mean dissipation. (b) The two constant-P/V pairs of Table 4.
-- **Figure 3** (`fig3_p_fail`). P(fail) against working volume from the Monte Carlo (500 samples per case);
+- **Figure 3** (`fig3_fournier`). Iodide–iodate (Fournier et al. 1996). (a) Predicted against measured X_S for
+  all 10 runs; colour gives the acid concentration of the feed, squares the 20 L tank; grey band ±0.01 reading
+  error. (b) Run 1 (1 L, both plots of it in the source) and run 9 (20 L) against the mean dissipation, with
+  Ullage's curves for the two tanks, which coincide where they overlap.
+- **Figure 4** (`fig4_p_fail`). P(fail) against working volume from the Monte Carlo (500 samples per case);
   squares are the actual Morton kettles.
-- **Figure 4** (`fig4_defaults`). Critical or first-warning scale against the project-default limit
-  (Table 6); the circled point is the default.
+- **Figure 5** (`fig5_defaults`). Critical or first-warning scale against the project-default limit
+  (Table 8); the circled point is the default.
 
 ---
 
@@ -332,7 +384,7 @@ PNG and PDF in `paper/figures/`.
 
 The results in this draft were produced with the Ullage 0.3.0 library (MIT licence), archived on Zenodo at
 https://doi.org/10.5281/zenodo.24864932; source at https://github.com/Rinneagan/Ullage (tag `v0.3.0`). The
-scripts that produce the Monte Carlo runs, Table 6 and the figures are in `paper/scripts/`, with their saved
+scripts that produce the Monte Carlo runs, Table 8 and the figures are in `paper/scripts/`, with their saved
 outputs in `paper/results/`; they were added after that tag (see open items). If the scripts are rerun on a
 later version before submission, cite that version's DOI instead.
 
@@ -345,7 +397,10 @@ later version before submission, cite that version's DOI instead.
 - **Bourne bias.** The +0.025 bias and the 7 % gap to Verschuren's own E-model remain unexplained after
   checking kinetics, element volume, bulk update and feed path against the thesis (SOURCE.md, Pfaudler
   paragraph). Say so in the paper; the gap is in the conservative direction.
-- **RQ1 rests on one data set.** No second open data set was found; Fournier et al. (1996) and Dell'Ava &
-  Bourne (1987) need library access (docs/architecture.md, v0.4 notes).
+- **RQ1, second data set.** Fournier et al. (1996) is now a case (section 3.2). Its absolute errors (RMS 0.114,
+  sign depending on the acid) need a sentence in the Discussion; the reaction-zone ionic strength is the
+  suspected cause but was checked post hoc. Bourne (2008) is cited without having been read: read it, or drop
+  the citation. Values were read from figures of a copyrighted paper; the PDF is not in the repository.
+  Dell'Ava & Bourne (1987) remains unread.
 - **Release for submission.** The paper scripts (`paper/scripts/`) were added after the v0.3.0 tag; the library
   code they run is unchanged since that tag. Tag a release that contains them and cite its DOI.
