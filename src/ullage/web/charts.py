@@ -123,6 +123,39 @@ def mixing_chart(scan: ScanResult) -> go.Figure:
     return _layout(fig, f"F3 · Macromixing: t<sub>1/2</sub> must exceed {factor:g} θ<sub>95</sub>", height=380)
 
 
+def feed_zone_chart(scan: ScanResult) -> go.Figure | None:
+    """F4 and F5: feed time against circulation, and feed-zone selectivity (fast competing feeds only)."""
+    if "F5" not in scan.results:
+        return None
+    V = scan.volumes
+    crit = scan.study.criteria
+    f4, f5 = scan.results["F4"], scan.results["F5"]
+    fig = make_subplots(rows=1, cols=2, horizontal_spacing=0.14, subplot_titles=(
+        "F5 · Feed-zone selectivity S", "F4 · Feed time / circulation time",
+    ))
+    fig.add_trace(go.Scatter(x=V, y=[r.quantities["selectivity"] for r in f5], name="S, feed zone (E-model)",
+                             mode="lines+markers", line=dict(color=MODE_COLORS["F5"], width=3),
+                             marker=dict(color=[VERDICT_COLOR[r.verdict] for r in f5], size=8)), 1, 1)
+    S_lab = f5[0].quantities["selectivity_lab"]
+    if math.isfinite(S_lab):
+        fig.add_hline(y=S_lab - crit.selectivity_drop_fail, line_color=FAIL, annotation_text="fail", row=1, col=1)
+        fig.add_hline(y=S_lab - crit.selectivity_drop_warn, line_color=WARN, line_dash="dot",
+                      annotation_text="warn", row=1, col=1)
+    fig.add_trace(go.Scatter(x=V, y=[r.quantities["feed_over_circulation"] for r in f4],
+                             name="t<sub>feed</sub> / t<sub>c</sub>", mode="lines+markers",
+                             line=dict(color=MODE_COLORS["F4"], width=3),
+                             marker=dict(color=[VERDICT_COLOR[r.verdict] for r in f4], size=8)), 1, 2)
+    fig.add_hline(y=crit.mesomixing_factor, line_color=FAIL, annotation_text="fail", row=1, col=2)
+    fig.add_hline(y=2 * crit.mesomixing_factor, line_color=WARN, line_dash="dot", annotation_text="warn", row=1, col=2)
+    ticks = sorted({scan.study.lab.V_working, *scan.study.plant.scales})
+    for col in (1, 2):
+        fig.update_xaxes(type="log", title_text="Working volume", tickvals=ticks,
+                         ticktext=[format_volume(v) for v in ticks], row=1, col=col)
+    fig.update_yaxes(tickformat=".1%", row=1, col=1)
+    fig.update_yaxes(type="log", row=1, col=2)
+    return _layout(fig, "Feed-zone mixing (fast reactions with a competing feed)", height=380)
+
+
 def safety_chart(scan: ScanResult) -> go.Figure:
     V = scan.volumes
     rs = scan.results["F2"]
@@ -228,7 +261,7 @@ def batch_chart(ctx: ScaleContext) -> go.Figure:
 # Monte Carlo uncertainty
 # --------------------------------------------------------------------------- #
 
-MODE_COLORS = {"F1": FAIL, "F2": LINE3, "F3": LINE, "F8": WARN}
+MODE_COLORS = {"F1": FAIL, "F2": LINE3, "F3": LINE, "F4": LINE2, "F5": "#b3478f", "F8": WARN}
 
 
 def p_fail_chart(mc) -> go.Figure:

@@ -21,6 +21,7 @@ Closed vessels have no cap: the temperature (and pressure) keeps rising.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from typing import Callable, Literal
 
@@ -194,6 +195,18 @@ class SimResult:
         return float(self.n[self.species.index(species), -1])
 
 
+def _solve(rhs, span, y, **kw):
+    """solve_ivp with LSODA, falling back to BDF if LSODA fails. LSODA is fast for ordinary
+    recipes but can fail on near-instantaneous reactions (k ~ 1e8 m³/mol/s, e.g. the Bourne
+    test reactions), where BDF succeeds."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # LSODA convergence chatter; failure is checked below
+        sol = solve_ivp(rhs, span, y, method="LSODA", **kw)
+    if sol.success:
+        return sol
+    return solve_ivp(rhs, span, y, method="BDF", **kw)
+
+
 def simulate(
     recipe: Recipe,
     model: KineticModel,
@@ -333,8 +346,8 @@ def simulate(
     end_reason = "complete"
     ran_away = False
     if feed:
-        sol = solve_ivp(
-            rhs, (0.0, t_dose), y, method="LSODA", args=(True,), rtol=1e-7, atol=atol,
+        sol = _solve(
+            rhs, (0.0, t_dose), y, args=(True,), rtol=1e-7, atol=atol,
             dense_output=True, max_step=t_dose / MIN_STEPS_PER_PHASE,
         )
         if not sol.success:
@@ -358,8 +371,8 @@ def simulate(
         end_reason = "stalled"  # already stopped by the end of dosing
     else:
         t_max = t0 + recipe.hold_time
-        sol = solve_ivp(
-            rhs, (t0, t_max), y, method="LSODA", args=(False,), rtol=1e-7, atol=atol,
+        sol = _solve(
+            rhs, (t0, t_max), y, args=(False,), rtol=1e-7, atol=atol,
             events=(complete, stalled) if stop_when_complete else None,
             dense_output=True, max_step=(t_max - t0) / MIN_STEPS_PER_PHASE,
         )

@@ -1,0 +1,67 @@
+# Validation case: third Bourne reaction in Rushton-stirred tanks (Verschuren 2001).
+# Sources, data and assumptions: SOURCE.md. Validation against the measured selectivities: analyse.py.
+#
+# This file is the scale-up scenario built on the case: the 6 L laboratory vessel at 4 Hz,
+# scaled at constant P/V to the 44 L vessel of the same study and on to plant sizes.
+
+name: Third Bourne reaction, Rushton turbine (Verschuren 2001)
+description: >
+  NaOH is fed into HCl and ethyl chloroacetate (ECA). Neutralisation (k1 = 1.3e8 m3/mol/s) competes
+  with the alkaline hydrolysis of ECA to ethanol (k2 = 0.030 m3/mol/s). Poor micromixing at the feed
+  point makes ethanol. Geometrically similar vessels with a six-blade Rushton turbine.
+
+recipe:
+  T_process: 25 °C           # kinetics at 298 K [V01 p.24; J15 Eq. 29]
+  MTT: 100 °C                # water, open vessel
+  system: open
+  hold_time: 10 min
+  properties:                # water at 25 °C (dilute solutions)
+    rho: 997 kg/m3
+    cp: 4180 J/kg/K
+    mu: 0.89 mPa*s
+    k: 0.61 W/m/K
+  initial:                   # vessel filled with 0.09 M ECA and 0.09 M HCl [V01 p.25]
+    HCl: 90 mol/m3
+    ECA: 90 mol/m3
+  feed:
+    concentrations: {NaOH: 1800 mol/m3}   # 1.8 M NaOH [V01 p.25]
+    volume_fraction: 0.047619             # feed = 1/20 of the vessel volume -> 1/21 of the final volume
+    dosing_time: 10 min                   # scenario value; the experiments are in analyse.py
+  reactions:
+    - name: neutralisation (main)
+      stoich: {NaOH: -1, HCl: -1, NaCl: 1}
+      k_ref: 1.3e8 m3/mol/s              # [V01 p.24; J15 p.179]
+      T_ref: 25 °C
+      Ea: 0 J/mol                        # not needed: isothermal at T_ref
+      dH: -55.8 kJ/mol                   # strong acid + strong base, standard value (ASSUMED source)
+    - name: ester hydrolysis (side)
+      stoich: {NaOH: -1, ECA: -1, EtOH: 1}
+      k_ref: 0.030 m3/mol/s              # [V01 p.24; J15 p.179]
+      T_ref: 25 °C
+      Ea: 38.91 kJ/mol                   # k2 = 2.0e5 exp(-3.891e4/RT), 2-26 °C [J15 Eq. 29]
+      dH: -50 kJ/mol                     # ASSUMED; affects only F1/F2 (adiabatic rise ~1 K)
+
+lab:
+  V_working: 6.283 L         # T = 0.2 m, H = T [V01 p.24, Fig. 1]
+  N: 240 rpm                 # 4 Hz
+  H_over_T: 1.0
+  impeller: {type: rushton, D_over_T: 0.3333, Np: 5.3}   # D = T/3; Np 5.3 for this stirrer [V01 p.19]
+  feed_point:
+    # Fed element's path (Verschuren's flow map 3, feed pipe at R = 0.2T, 0.2T below the surface):
+    # bulk 0.13 x mean dissipation, then out through the impeller region (radial profile of
+    # [V01 Eq. 18], in 4 steps), then the wall region 0.63 x. Durations in circulation times,
+    # derived in analyse.py (rushton_path) from [V01 Eqs. 11-20].
+    path: [[0.13, 0.12609], [19.615, 0.01078], [16.232, 0.01234], [11.348, 0.01391], [7.645, 0.01547], [0.63, 1.0]]
+  jacket:
+    T_coolant_min: 15 °C
+
+plant:
+  scales: [43.8 L, 1 m3, 10 m3]   # 44 L vessel of the study (T = 0.382 m), then plant sizes
+  scaleup_rule: constant_P_per_V
+  vessel:
+    H_over_T: 1.0
+    impeller: {type: rushton, D_over_T: 0.3333, Np: 5.3}
+    feed_point:
+      path: [[0.13, 0.12609], [19.615, 0.01078], [16.232, 0.01234], [11.348, 0.01391], [7.645, 0.01547], [0.63, 1.0]]
+    jacket:
+      T_coolant_min: 15 °C

@@ -53,8 +53,8 @@ Each evaluator returns a **margin** (>0 safe, <0 failing), a verdict (`OK` / `WA
 | F1 | **Heat removal insufficient** | max heat generation rate q_rx,max ≤ fraction × cooling capacity U·A·(T_r − T_j) | U from film correlations, jacket area A ∝ V^(2/3) |
 | F2 | **Thermal runaway (Stoessel)** | criticality class ≤ user limit (default 2) | MTSR = T_p + X_ac·ΔT_ad, T_D24 from decomposition data, MTT |
 | F3 | **Macromixing too slow** | reaction half-life t½ ≥ 8·θ_blend (rule of thumb [The Chemical Engineer]) | blend time θ₉₅ |
-| F4 | **Mesomixing (feed-zone) selectivity loss** | Da_meso = t_meso / t_rxn below threshold | feed rate, local ε at feed point |
-| F5 | **Micromixing selectivity loss** | Da_micro = t_E / t_rxn below threshold | engulfment time t_E ∝ (ν/ε)^½ |
+| F4 | **Mesomixing (feed time)** | t_feed ≥ 80·t_c (Verschuren 2001); applies to fast competing feeds only | circulation time t_c = V/(N_c·N·D³) |
+| F5 | **Micromixing selectivity loss** | feed-zone selectivity (E-model) falls ≤ 1 / 3 points below the lab (warn / fail) | engulfment rate E = 0.058(ε/ν)^½ along the feed path |
 | F6 | **Gas–liquid mass-transfer limit** | 1/kLa ≪ t_rxn (gas-consuming reactions) | kLa correlations |
 | F7 | **Solids not suspended** | N ≥ N_js (Zwietering) | particle size, Δρ, solids loading |
 | F8 | **Dosing-controlled accumulation** | X_ac,max ≤ limit (semibatch) | accumulation profile from ODE |
@@ -300,12 +300,26 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 | Version | Weeks | Delivers | Paper link |
 |---|---|---|---|
 | **v0.1** | 3–5 | Schema, geometry, power/blend/heat correlations, batch+semibatch ODE, F1, F2, F3, F8, deterministic scan, CLI text output | Methods §2–3 |
-| **v0.2** | 6–7 | Meso/micromixing (F4, F5) + competitive-consecutive kinetics; Bourne / Villermaux–Dushman cases | **RQ1** |
+| **v0.2** ✅ | 6–7 | Meso/micromixing (F4, F5) + competitive-consecutive kinetics; Bourne / Villermaux–Dushman cases | **RQ1** |
 | **v0.3** ✅ | 8–9 | Monte Carlo, P(fail) curves, V_crit distribution, Sobol | **RQ3** |
 | **v0.4** (T2 ✅, Morton ✅) | 10–11 | T2 MCMT case, Bechamp case, HTML report | **RQ2, RQ4** |
 | **v0.5** | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
 | **v1.0** | 14–16 | Docs, correlation table, benchmark dataset release, Zenodo DOI | Submission + JOSS paper |
 
+> **v0.2 as built (2026-12-03), feed-zone mixing:** F4 and F5 apply when a semibatch feed is consumed by
+> two or more reactions and reacts faster (1/(k·c₀)) than one circulation of the largest vessel. F4 compares
+> the feed time with 80 circulation times. F5 runs the engulfment model (Bałdyga & Bourne 1989) for the
+> feed: elements of the volume fed in one circulation time, bulk fixed for one circulation, only the excess
+> rate counted in the element, feed grouped and Richardson-extrapolated; the plant family is interpolated
+> between 8 sizes. `feed_point` gives the dissipation at the feed (`eps_ratio`) or the path of a fed element
+> through regions of different dissipation, in circulation times (scale-invariant under similarity).
+> Validation, `cases/verschuren_bourne3/`: third Bourne reaction in 6–44 L Rushton vessels and a 6 L
+> glass-lined vessel (Verschuren 2001). With the Rushton feed path: RMS error 0.034 in ethanol yield over 16
+> experiments (bias +0.025, conservative); the measured rise of 0.05 from 6 to 44 L at constant P/V is
+> predicted as +0.050 and +0.078, where a uniform-dissipation model predicts none. Also: F3 uses the feed
+> reaction time when the fed reagent never builds up; the reactor ODE falls back from LSODA to BDF.
+> Villermaux–Dushman not added: the Bourne case covers RQ1.
+>
 > **Fixes (2026-12-03), methods-relevant:** (1) The F2 margin is now the headroom of MTSR below T_D24
 > (K), with its sign tied to the verdict (negative ⇔ FAIL). It was min(MTT, T_D24) − MTSR, which is
 > negative for class 3 (a WARN), so a class-3 process was reported as failing at lab scale. Verdicts

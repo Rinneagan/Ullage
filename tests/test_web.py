@@ -199,3 +199,11 @@ def test_theme_config_sets_professional_font():
     cfg = tomllib.loads((APP.parent / ".streamlit" / "config.toml").read_text(encoding="utf-8"))
     assert cfg["theme"]["font"].startswith("IBM Plex Sans")
     assert cfg["client"]["toolbarMode"] == "minimal"
+
+
+def test_mixing_case_shows_feed_zone_chart():
+    at = _run_page("scaleup")
+    n_charts = len(at.get("plotly_chart"))
+    next(s for s in at.selectbox if s.label == "Example study").set_value("verschuren_bourne3").run()
+    assert not at.exception, at.exception
+    assert len(at.get("plotly_chart")) == n_charts + 1  # F4/F5 chart added for a fast competing feed

@@ -1,8 +1,11 @@
 """Failure-mode evaluators. Each returns a margin (> 0 is safe), a verdict and the reasons.
 
-v0.1 implements:
+Implemented:
   F1 heat removal       F2 thermal runaway (Stoessel)
-  F3 macromixing        F8 accumulation (semibatch)
+  F3 macromixing        F4 mesomixing (feed time)
+  F5 micromixing        F8 accumulation (semibatch)
+F4 and F5 apply only to semibatch recipes whose fed reagent is shared by two or more
+reactions and reacts faster than the vessel circulates (a reaction zone at the feed point).
 """
 
 from __future__ import annotations
@@ -156,6 +159,10 @@ def _stoessel(ctx: ScaleContext) -> FailureResult:
 def _macromixing(ctx: ScaleContext) -> FailureResult:
     crit = ctx.study.criteria
     tau = ctx.analysis.iso.tau_min
+    if not math.isfinite(tau):
+        # The dosed reagent never builds up (it reacts as fast as it is fed), so the simulation has
+        # no lifetime to measure: use its reaction time with the initial charge instead.
+        tau = ctx.analysis.feed_reaction_time
     t_half = math.log(2) * tau
     theta = ctx.agitation.blend_time
     ratio = t_half / (crit.macromixing_factor * theta)
@@ -174,6 +181,69 @@ def _macromixing(ctx: ScaleContext) -> FailureResult:
          "P_per_V": ctx.agitation.P_per_V, "Re": ctx.agitation.Re},
         explanation,
     )
+
+
+# --------------------------------------------------------------------------- #
+# F4 mesomixing (feed time vs circulation)
+# --------------------------------------------------------------------------- #
+
+
+def _mesomixing(ctx: ScaleContext) -> FailureResult:
+    crit = ctx.study.criteria
+    t_feed = float(ctx.study.recipe.feed.dosing_time.nominal)
+    t_c = ctx.t_circulation
+    ratio = t_feed / (crit.mesomixing_factor * t_c)
+    verdict: Verdict = "FAIL" if ratio < 1 else ("WARN" if ratio < 2 else "OK")
+    explanation = (
+        f"The feed is dosed over {t_feed:.3g} s, {t_feed / t_c:.0f} circulation times "
+        f"(t_c {t_c:.3g} s at {ctx.agitation.N * 60:.0f} rpm). Below about {crit.mesomixing_factor:g} "
+        "circulation times the feed plume is not dispersed before it reacts and the product "
+        f"distribution depends on the feed rate (Verschuren 2001). The fed reagent reacts in "
+        f"{ctx.analysis.feed_reaction_time:.2g} s."
+    )
+    if ratio < 1:
+        explanation += " Dose more slowly, use more feed points, or feed where the turbulence is higher."
+    return FailureResult(
+        "F4", ctx.V, math.log10(ratio), verdict,
+        {"t_feed_s": t_feed, "t_circulation_s": t_c, "feed_over_circulation": t_feed / t_c,
+         "t_reaction_s": ctx.analysis.feed_reaction_time, "N_rpm": ctx.agitation.N * 60},
+        explanation,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# F5 micromixing (E-model selectivity)
+# --------------------------------------------------------------------------- #
+
+
+def _micromixing(ctx: ScaleContext) -> FailureResult:
+    crit = ctx.study.criteria
+    analysis = ctx.analysis
+    S, S_lab, S_ideal = ctx.feed_zone, analysis.lab.feed_zone, analysis.ideal_selectivity
+    E0 = ctx.feed_E_path[0][0]
+    eps_feed = ctx.design.feed_point.eps_ratio * ctx.eps_mean if ctx.design.feed_point.path is None else None
+    q = {"selectivity": math.nan if S is None else S, "selectivity_lab": math.nan if S_lab is None else S_lab,
+         "selectivity_ideal": math.nan if S_ideal is None else S_ideal, "E_per_s": E0,
+         "t_engulfment_s": 1.0 / E0, "eps_mean_W_per_kg": ctx.eps_mean, "t_circulation_s": ctx.t_circulation}
+    if S is None or S_lab is None:
+        return FailureResult("F5", ctx.V, math.inf, "OK", q,
+                             "No main product to measure selectivity on; micromixing not assessed.")
+    drop = S_lab - S
+    verdict: Verdict = "FAIL" if drop > crit.selectivity_drop_fail else (
+        "WARN" if drop > crit.selectivity_drop_warn else "OK")
+    where = (f"local dissipation {eps_feed:.3g} W/kg" if eps_feed is not None
+             else f"mean dissipation {ctx.eps_mean:.3g} W/kg, feed path as given")
+    explanation = (
+        f"Feed-zone selectivity {S:.1%} vs {S_lab:.1%} in the lab (perfect mixing: "
+        f"{'n/a' if S_ideal is None else f'{S_ideal:.1%}'}). Engulfment rate {E0:.3g} 1/s at the feed point "
+        f"({where}). Limits on the fall from the lab: warn {crit.selectivity_drop_warn:.0%}, "
+        f"fail {crit.selectivity_drop_fail:.0%}."
+    )
+    if drop > crit.selectivity_drop_warn:
+        explanation += (" Raise the dissipation the feed meets: feed closer to the impeller, stir faster, or split the "
+                        "feed over more points. Constant P/V alone does not hold it, because the feed spends longer "
+                        "in the bulk as the circulation time grows.")
+    return FailureResult("F5", ctx.V, crit.selectivity_drop_fail - drop, verdict, q, explanation)
 
 
 # --------------------------------------------------------------------------- #
@@ -197,6 +267,14 @@ MODES: list[FailureMode] = [
     FailureMode("F1", "Heat removal", "1 - heat/cooling ratio", lambda a: True, _heat_removal),
     FailureMode("F2", "Thermal runaway (Stoessel)", "K of MTSR below T_D24", lambda a: True, _stoessel),
     FailureMode("F3", "Macromixing", "log10(t_half / (8 x blend time))", lambda a: True, _macromixing),
+    FailureMode(
+        "F4", "Mesomixing (feed time)", "log10(t_feed / (factor x circulation time))",
+        lambda a: a.mixing_sensitive, _mesomixing,
+    ),
+    FailureMode(
+        "F5", "Micromixing selectivity", "fail limit - fall in selectivity from the lab",
+        lambda a: a.mixing_sensitive, _micromixing,
+    ),
     FailureMode(
         "F8", "Feed accumulation", "fail limit - X_ac,max",
         lambda a: a.recipe.mode == "semibatch", _accumulation,

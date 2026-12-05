@@ -6,8 +6,8 @@
 Ullage measures how much margin a process has left at every vessel size before
 something fails, and **at what scale** it first fails.
 
-> Status: **in development** (package 0.1.0.dev0; roadmap stages v0.1 and v0.3 done, v0.4 under way).
-> Checked against two historical incidents (see [Validation cases](#validation-cases)), but not validated
+> Status: **in development** (package 0.1.0.dev0; roadmap stages v0.1–v0.3 done, v0.4 under way).
+> Checked against two historical incidents and one set of mixing experiments (see [Validation cases](#validation-cases)), but not validated
 > for real use. Do not use it for real safety decisions.
 
 ## What it checks
@@ -17,11 +17,13 @@ something fails, and **at what scale** it first fails.
 | F1 | Heat removal | Peak heat release vs. maximum jacket cooling |
 | F2 | Thermal runaway | Stoessel criticality class (MTSR, MTT, T_D24) |
 | F3 | Macromixing | Reaction half-life ≥ 8 × blend time |
+| F4 | Mesomixing (fast competing feeds) | Feed time ≥ 80 × circulation time |
+| F5 | Micromixing selectivity (fast competing feeds) | Feed-zone selectivity (engulfment model) vs. the lab |
 | F8 | Feed accumulation (semibatch) | Peak unreacted dosed reactant |
 
 Every check runs from the lab vessel up to the largest plant vessel, with Monte Carlo uncertainty on
-the inputs and the correlations. Planned: meso/micromixing selectivity, gas–liquid mass transfer,
-solids suspension, heat-up time and an HTML report. See [docs/architecture.md](docs/architecture.md).
+the inputs and the correlations. Planned: gas–liquid mass transfer, solids suspension, heat-up time and
+an HTML report. See [docs/architecture.md](docs/architecture.md).
 
 ## Quick start
 
@@ -107,6 +109,7 @@ the central value).
 |---|---|---|---|
 | T2 Laboratories, 2007 | Runaway after cooling failure; 4 deaths | With the published kinetic model (Willey et al. 2011; Fogler 2020, Ex. 13-6): flagged Stoessel class 5 from lab scale; reproduces the published no-cooling runaway time (3.64 h vs. ~3.6 h); lab-vs-plant cooling consistent with the CSB record | [cases/t2_mcmt/SOURCE.md](cases/t2_mcmt/SOURCE.md) |
 | Morton International, 1998 | Runaway after moving to larger kettles; 9 injured | Calibrated kinetics (no published model): flagged class 5 from lab scale using only measured calorimetry; the highest recoverable temperature falls from 120 °C (80-gal pilot) to 103 °C (2000-gal kettle), below the batch sheet's 108–110 °C hold, consistent with the batch history | [cases/morton_y96/SOURCE.md](cases/morton_y96/SOURCE.md) |
+| Verschuren (2001), third Bourne reaction | Mixing-sensitive selectivity measured in 6, 19 and 44 L Rushton vessels and a 6 L glass-lined vessel | F5 reproduces the measured loss of selectivity from 6 to 44 L at constant P/V (ethanol yield +0.05 measured; +0.05 and +0.08 predicted), which a uniform-mixing model misses; absolute ethanol yields RMS error 0.034, biased high (conservative) | [cases/verschuren_bourne3/SOURCE.md](cases/verschuren_bourne3/SOURCE.md) |
 
 ## Project documents
 

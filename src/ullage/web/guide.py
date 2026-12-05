@@ -104,6 +104,8 @@ PAGE_HELP = {
         "and grey lines mark your plant vessels.\n\n"
         "**Heat removal:** the blue line $\\dfrac{\\dot Q_{rx,\\max}}{UA\\,(T_p - T_{c,\\min})}$ must stay below 1 (100 %).\n\n"
         "**Macromixing:** the orange half-life $t_{1/2}$ must stay above the blue $8\\,\\theta_{95}$ line.\n\n"
+        "**Feed-zone mixing** (only for a fast feed that two reactions compete for): the feed-zone selectivity $S$ "
+        "must stay within 3 points of the lab, and the feed time must stay above $80\\,t_c$ (circulation times).\n\n"
         "**Process panel:** how $N$, $\\dfrac{P}{V}$, $\\dfrac{UA}{V}$ and selectivity change as the vessel grows.\n\n"
         "All equations are listed on **Data & sources**."
     ),

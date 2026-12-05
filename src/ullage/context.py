@@ -6,14 +6,18 @@ import math
 from dataclasses import dataclass
 from functools import cached_property
 
+import numpy as np
+from scipy.interpolate import PchipInterpolator
 from scipy.optimize import brentq
 
 from ullage.correlations import collect_warnings, suppress_warnings
 from ullage.correlations.blending import blend_time
 from ullage.correlations.heat_transfer import inside_film_coefficient, overall_U
+from ullage.correlations.mixing import circulation_time, engulfment_rate
 from ullage.correlations.power import power, power_number, reynolds
 from ullage.geometry import Geometry, actual_geometry, vessel_geometry
 from ullage.kinetics import KineticModel, SimResult, simulate
+from ullage.micromixing import feed_zone_selectivity, selectivity_from_amounts
 from ullage.safety import td24
 from ullage.schema import PlantVessel, Study, VesselDesign
 
@@ -30,6 +34,68 @@ class Analysis:
         self.iso = simulate(study.recipe, self.model, V_final=1.0, mode="isothermal")
         self.T_D24 = td24(study.recipe.decomposition, study.recipe.properties.cp)
         self.lab = ScaleContext(self, study.lab.V_working)
+        self._family_zone: PchipInterpolator | None | bool = False  # built on first use
+
+    # -- feed-zone mixing (F4, F5) ----------------------------------------- #
+
+    @cached_property
+    def fed_species(self) -> list[str]:
+        feed = self.recipe.feed
+        return [] if feed is None else [s for s, c in feed.concentrations.items() if c > 0]
+
+    @cached_property
+    def competing_feed(self) -> bool:
+        """A fed reagent is consumed by two or more reactions (parallel or consecutive competition)."""
+        return any(sum(1 for rx in self.recipe.reactions if rx.stoich.get(s, 0) < 0) >= 2
+                   for s in self.fed_species)
+
+    @cached_property
+    def feed_reaction_time(self) -> float:
+        """1/(pseudo-first-order rate constant) of the fastest reaction of a fed reagent with the
+        initial charge, at T_process (Jasińska 2015, Eq. 3). inf if a fed reagent meets nothing to react with."""
+        k = self.model.rate_constants(self.recipe.T_process)
+        fastest = 0.0
+        for j, rx in enumerate(self.recipe.reactions):
+            for s in self.fed_species:
+                if rx.stoich.get(s, 0) >= 0:
+                    continue
+                rate = k[j]
+                for other, order in rx.rate_orders().items():
+                    if other != s:
+                        rate *= self.recipe.initial.get(other, 0.0) ** order
+                fastest = max(fastest, rate)
+        return math.inf if fastest <= 0 else 1.0 / fastest
+
+    @cached_property
+    def mixing_sensitive(self) -> bool:
+        """F4/F5 apply: semibatch, a competing fed reagent, and a reaction faster than circulation in the
+        largest vessel, so the feed reacts in a zone near the feed point (Verschuren 2001, ch. 7 Eq. 1)."""
+        if self.recipe.feed is None or not self.competing_feed:
+            return False
+        largest = ScaleContext(self, max(self.study.plant.scales))
+        t_c = max(largest.t_circulation, self.lab.t_circulation)
+        return self.feed_reaction_time < t_c
+
+    @cached_property
+    def ideal_selectivity(self) -> float | None:
+        """Selectivity with perfect mixing (isothermal run)."""
+        return selectivity_from_amounts(self.recipe, self.model, self.iso.n[:, -1], 1.0)
+
+    def family_feed_zone(self, V: float) -> float | None:
+        """Feed-zone selectivity for the geometrically similar family, interpolated (PCHIP in log V)
+        between FAMILY_ANCHORS sizes from just above the lab to the largest plant scale."""
+        if self._family_zone is False:
+            lo, hi = self.study.lab.V_working * 1.001, max(self.study.plant.scales)
+            Vs = np.geomspace(lo, hi, FAMILY_ANCHORS)
+            S = [ScaleContext(self, float(v)).feed_zone_direct() for v in Vs]
+            self._family_zone = None if any(s is None for s in S) else PchipInterpolator(np.log(Vs), S)
+        if self._family_zone is None:
+            return None
+        lo, hi = self._family_zone.x[0], self._family_zone.x[-1]
+        return float(self._family_zone(min(max(math.log(V), lo), hi)))
+
+
+FAMILY_ANCHORS = 8  # E-model runs per study for the similar family (interpolated between them)
 
 
 @dataclass(frozen=True)
@@ -82,7 +148,8 @@ class ScaleContext:
             impeller = vessel.impeller or base.impeller
             self.geom = actual_geometry(vessel, impeller.D_over_T)
             self.design: VesselDesign = VesselDesign(
-                H_over_T=self.geom.H_over_T, impeller=impeller, jacket=vessel.jacket or base.jacket
+                H_over_T=self.geom.H_over_T, impeller=impeller, jacket=vessel.jacket or base.jacket,
+                feed_point=base.feed_point,
             )
         else:
             self.design = study.lab if self.is_lab else study.plant_design
@@ -154,6 +221,46 @@ class ScaleContext:
         if self.is_lab and lab_UA is not None:
             return lab_UA * self.geom.wetted_area(V_liquid) / self.geom.wetted_area(self.V)
         return self.U * self.geom.wetted_area(V_liquid)
+
+    # -- feed-zone mixing (F4, F5) ----------------------------------------- #
+
+    @property
+    def eps_mean(self) -> float:
+        """Mean energy dissipation rate, W/kg."""
+        return self.agitation.P_per_V / self.study.recipe.properties.rho
+
+    @cached_property
+    def t_circulation(self) -> float:
+        imp = self.design.impeller
+        with suppress_warnings():
+            return circulation_time(self.geom.V_working, self.agitation.N, self.geom.D, imp.type, imp.Nc)
+
+    @cached_property
+    def feed_E_path(self) -> list[tuple[float, float]]:
+        """Engulfment rate along the fed element's path: (E in 1/s, end time in s) pairs."""
+        p = self.study.recipe.properties
+        nu = p.mu / p.rho
+        fp = self.design.feed_point
+        segments = fp.path if fp.path is not None else [(fp.eps_ratio, 1.0)]
+        path, t = [], 0.0
+        for ratio, duration in segments:
+            t += duration * self.t_circulation
+            path.append((engulfment_rate(ratio * self.eps_mean, nu), t))
+        return path
+
+    def feed_zone_direct(self) -> float | None:
+        """Feed-zone (E-model) selectivity computed for this vessel."""
+        return feed_zone_selectivity(
+            self.study.recipe, self.analysis.model, self.study.recipe.T_process, self.V,
+            self.feed_E_path, self.t_circulation,
+        ).selectivity
+
+    @cached_property
+    def feed_zone(self) -> float | None:
+        """Feed-zone selectivity: computed for the lab and actual vessels, interpolated for the family."""
+        if self.is_lab or self.vessel is not None:
+            return self.feed_zone_direct()
+        return self.analysis.family_feed_zone(self.V)
 
     # -- simulations -------------------------------------------------------- #
 

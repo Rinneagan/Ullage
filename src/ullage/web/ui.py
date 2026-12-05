@@ -426,6 +426,10 @@ def page_scaleup() -> None:
             st.plotly_chart(acc, use_container_width=True, theme="streamlit")
     with c2.container(border=True):
         st.plotly_chart(charts.safety_chart(scan), use_container_width=True, theme="streamlit")
+    feed = charts.feed_zone_chart(scan)
+    if feed is not None:
+        with st.container(border=True):
+            st.plotly_chart(feed, use_container_width=True, theme="streamlit")
     with st.container(border=True):
         st.plotly_chart(charts.process_chart(scan), use_container_width=True, theme="streamlit")
 

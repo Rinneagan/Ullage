@@ -211,6 +211,9 @@ class Impeller(_Model):
     D_over_T: float = Field(gt=0, lt=1)
     Np: float | None = Field(default=None, gt=0, description="Override turbulent power number")
     C_h: float | None = Field(default=None, gt=0, description="Override heat-transfer constant")
+    Nc: float | None = Field(
+        default=None, gt=0, description="Override circulation number: circulating flow = Nc·N·D³"
+    )
 
 
 class Jacket(_Model):
@@ -225,12 +228,37 @@ class Jacket(_Model):
     U: _fixed("W/m**2/K") | None = Field(default=None, gt=0)
 
 
+class FeedPoint(_Model):
+    """Where the feed enters, described by the turbulence a fed fluid element meets (F4, F5).
+
+    ``eps_ratio`` is the local energy dissipation rate at the feed point over the vessel mean
+    (P/(ρV)). The default, 1, suits impellers with a fairly even dissipation, such as a
+    retreat curve in a baffled glass-lined vessel (Verschuren 2001). Near a Rushton turbine
+    it is several times higher, in the bulk far from it much lower.
+
+    ``path`` optionally gives the regions the fed element passes through, as
+    ``[eps_ratio, duration]`` pairs with the duration in circulation times; the last region
+    lasts until the element has reacted. Durations in circulation times stay the same across
+    a geometrically similar family. When given, it replaces ``eps_ratio``.
+    """
+
+    eps_ratio: float = Field(default=1.0, gt=0)
+    path: list[tuple[float, float]] | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def _check(self) -> "FeedPoint":
+        if self.path is not None and any(r <= 0 or d < 0 for r, d in self.path):
+            raise ValueError("feed_point.path needs positive eps ratios and non-negative durations")
+        return self
+
+
 class VesselDesign(_Model):
     """A vessel family; geometry follows from working volume at fixed ratios."""
 
     H_over_T: float = Field(default=1.0, gt=0)
     impeller: Impeller
     jacket: Jacket
+    feed_point: FeedPoint = FeedPoint()
 
 
 class Lab(VesselDesign):
@@ -283,6 +311,12 @@ class Criteria(_Model):
     macromixing_factor: float = 8.0  # t_half >= 8 * blend time (The Chemical Engineer, Rules of Thumb)
     accumulation_warn: float = 0.25  # project default
     accumulation_fail: float = 0.5  # project default
+    # F4: product distribution stops depending on the feed time beyond 50-80 circulation times
+    # (Verschuren 2001, third Bourne reaction); 80 is the conservative end.
+    mesomixing_factor: float = Field(default=80.0, gt=0)
+    # F5: fall in selectivity from the lab value, as a fraction of the fed reagent (project defaults)
+    selectivity_drop_warn: float = Field(default=0.01, ge=0)
+    selectivity_drop_fail: float = Field(default=0.03, gt=0)
     controller_gain: float = Field(default=5.0, gt=0)
 
 

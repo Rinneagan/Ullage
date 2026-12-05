@@ -64,7 +64,7 @@ Second search for the values still marked TODO-verify. Only abstracts and open p
 | Constant | Value | What was found | Decision |
 |---|---|---|---|
 | Retreat-curve Np (turbulent) | 0.70 | 60 L torispherical-bottom vessel, three-blade retreat impeller, 100 < Re < 300,000: Po → ≈0.7 with four wall baffles, ≈0.5 with one beavertail baffle, 0.2–0.3 unbaffled; similar at Re ≈ 100 [P6]. Strong baffle dependence confirmed for 1 < Re < 400,000 [P7] | **cross-checked for fully baffled**. Kept 0.70. Glass-lined reactors usually have one baffle, so a user should enter Np ≈ 0.5 (or vendor data) |
-| Retreat-curve Kp (laminar) | 50 | Nothing independent | TODO-verify. Used only below Re ≈ 70 (Kp/Re > 0.7); the lowest Re in any case is 1.7 × 10⁴ |
+| Retreat-curve Kp (laminar) | 50 | Nothing independent in this search. Later: the Pfaudler curve in Verschuren (2001) gives Kp ≈ 50 (rough; see the feed-zone section) | cross-checked (rough), was TODO-verify. Used only below Re ≈ 70 (Kp/Re > 0.7); the lowest Re in any case is 1.7 × 10⁴ |
 | Retreat-curve C (jacket) | 0.33 | Dream (1999) via checalc [B2]; Thermopedia's table lists "retreat curve 0.33" [H5] (snippet only, equation form unread). GMM Pfaudler: in glass-lined reactors the glass layer accounts for about 50 % of the overall U and the jacket-side coefficient for about 12 %, so the inside constant matters less there [H6] | TODO-verify |
 | Hydrofoil C (jacket) | 0.54 | Nothing hydrofoil-specific. An HE-3 study [H7] is not comparable (dual impellers, T = 132 mm, Re 545–1636, Nu on impeller diameter). Rosa & de Moraes Junior (2017) [H8] and Johnson, Heggs & Mahmud, *OPR&D* 20(2) (2016) [H9] give no per-impeller constants | TODO-verify. No case uses a hydrofoil |
 
@@ -80,6 +80,34 @@ Second search for the values still marked TODO-verify. Only abstracts and open p
 | Np 0.50 and C 0.25 | 118.1 | 106.3 | 104.4 | 101.4 | 14.4 % |
 
 Np moves these by at most 1.4 K and C by about 2 K. Every variant keeps the Morton finding: recoverable at the smallest pilot scale, beyond the point of no return in both kettles at the 108–110 °C hold. The paper can cite the Morton result with these constants still provisional, reporting the spread above.
+
+### Feed-zone mixing (v0.2): `correlations/mixing.py`, `micromixing.py` (2026-12-03)
+
+Sources: [V01] Verschuren, PhD thesis, TU Eindhoven (2001), doi:10.6100/IR547715, printed pages; [J15] Jasińska,
+*Chem. Process Eng.* 36 (2015) 171–208, doi:10.1515/cpe-2015-0013. Both were read in full text.
+
+| Item | In code | Sources | Status |
+|---|---|---|---|
+| Engulfment rate | E = **0.058**·(ε/ν)^½, valid for Sc < 4000 | [J15 Eqs. 53–54 and text]; [V01 ch. 2 Eq. 2, ch. 6 Eq. 2]; both cite Bałdyga & Bourne (1989) | **cross-checked**. Primary source (Bałdyga & Bourne, *Chem. Eng. J.* 42 (1989) 83) not read |
+| E-model equations | dV/dt = E·V(1 − X), dc/dt = E(1 − X)(⟨c⟩ − c) + R | [J15]; [V01 ch. 2 Eqs. 1–3 and 10–11, pp. 16–18: bulk constant for one circulation, elements of the volume fed in one t_c]. Verschuren limits self-engulfment by the dispersed plume volume (his mesomixing model); Ullage uses the bulk volume | **cross-checked**. The semibatch bookkeeping (feed groups, excess rate only, Richardson extrapolation) is Ullage's own; see `micromixing.py` |
+| Circulation number, Rushton | N_c = 2.1 (flow number 0.7 × circulation ratio 3) | [V01 ch. 2 p. 18, Eqs. 11–13, quoting Schoenmakers 1998] | TODO-verify (one source) |
+| Circulation number, retreat curve | N_c = 0.4 | [V01 ch. 6 p. 123]: from LDV just above the impeller | TODO-verify (one measurement, one vessel) |
+| Circulation number, pitched blade, hydrofoil | 0.79, 0.55 | commonly quoted pumping numbers; no circulation ratio found | TODO-verify. Pumping flow alone overestimates t_c, which is conservative for F4 |
+| Reaction-time criterion for F4/F5 | apply when 1/(k·c₀) of a fed reagent < t_c of the largest vessel | [J15 Eq. 3] (characteristic reaction time); [V01 ch. 7 Eq. 1] (compare with mixing times) | cross-checked (form); the comparison with t_c is Ullage's choice |
+| F4 factor | t_feed ≥ **80** t_c | [V01 ch. 6 p. 126]: product distribution independent of feed time beyond about 50 t_c at 1.12 Hz and 80 t_c at 2.97 and 6.67 Hz. [V01 Fig. 2-7], 19 L Rushton: still 0.180 → 0.162 ethanol between 60 and 98 t_c | one source; 80 is its upper value. Project default |
+| F5 limits | warn at a 1 point, fail at a 3 point fall in selectivity from the lab | none | project default |
+| Rushton flow maps (case input, not code) | ε/ε̄ = 0.13 bulk, 7.3 impeller region (map 2) or 1/(0.414 − 3.462x + 8.233x²) (map 3), 0.63 wall | [V01 ch. 2 Eqs. 14–20] | one source; used only in `cases/verschuren_bourne3` |
+
+Validation against measured selectivities: `cases/verschuren_bourne3/SOURCE.md`.
+
+**Retreat-curve power number, further evidence (from [V01 ch. 6]).** Measured Po = 0.64 in a 6 L glass-lined
+vessel with one beavertail baffle, constant for 1.4 × 10⁴ < Re < 10⁵ and falling above that as a vortex forms
+[V01 p. 123]. The Pfaudler company curves reproduced in [V01 ch. 6 Fig. 3, p. 124] read roughly 0.8 fully baffled
+and 0.15 unbaffled at Re 10⁶, and Po ≈ 5 at Re = 10, which implies Kp ≈ 50 (rough chart reading). So the
+single-baffle range 0.5–0.7 is supported, and Kp = 50 now has a second, rough, source. Angst et al. (1979), quoted in
+[V01 ch. 6 Table 2]: 0.63 m³ vessel with a Pfaudler impeller, first Bourne reaction, baffled, ε 0.07 m²/s³:
+97 % monosubstituted product measured, 97.2 % from the E-model with the mean dissipation. A plant-scale point that
+supports using the mean dissipation (`eps_ratio` 1) for this impeller.
 
 ### Thermal safety: `safety.py`
 
@@ -102,6 +130,8 @@ These are our own choices and are labelled that way in `schema.Criteria`. The pa
 | Heat ratio warning | 0.8 |
 | Accumulation warn / fail | 25 % / 50 % |
 | MTSR-to-T_D24 margin warning | 10 K |
+| Mesomixing rule (F4) | t_feed ≥ 80 × circulation time (upper end of Verschuren 2001's 50–80) |
+| Micromixing selectivity (F5) warn / fail | fall of 1 / 3 points from the lab feed-zone selectivity |
 | Macromixing rule | t½ ≥ 8 × blend time (*The Chemical Engineer*, "Rules of Thumb: Scale-up"), cross-checked in the literature review |
 
 ---
@@ -122,7 +152,8 @@ Edition, page and equation numbers for each item are in the tables under "Stage 
 | Jacket C: Rushton, PBT | Perry's Table 18-1 | **verified** (with disagreement and range caveats above) |
 | Jacket C: hydrofoil | none found | TODO-verify (propeller proxy) |
 | Retreat-curve Np | Chomcharn & Armenante (2011) abstract [P6] | **cross-checked** (fully baffled only; 2026-12-03) |
-| Retreat-curve Kp and C | Dream (1999); Armenante et al. (2022) | TODO-verify |
+| Retreat-curve Kp | checalc [B2]; Pfaudler curve in Verschuren (2001) ch. 6 Fig. 3 (rough chart reading, Kp ≈ 50) | cross-checked (rough; 2026-12-03) |
+| Retreat-curve C | Dream (1999); Armenante et al. (2022) | TODO-verify |
 | TMR_ad, T_D24, MTSR, classes 1–5 | Stoessel (2020) | **verified** |
 
 ### Stage 2 results so far
