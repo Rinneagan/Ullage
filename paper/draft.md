@@ -257,6 +257,14 @@ comparison of two models with the same kinetics, not a validation against plant 
 
 ---
 
+## Code availability
+
+The results in this draft were produced with Ullage 0.3.0 (MIT licence), archived on Zenodo at
+https://doi.org/10.5281/zenodo.24864932; source at https://github.com/Rinneagan/Ullage (tag `v0.3.0`). If
+the scripts are rerun on a later version before submission, cite that version's DOI instead.
+
+---
+
 ## Open items before submission
 
 - **RQ4.** Obtain the *OPR&D* papers (Hovione impurity, AbbVie hot spots, GSK solids) through a library and

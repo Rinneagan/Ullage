@@ -1,5 +1,7 @@
 # Ullage
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24864931.svg)](https://doi.org/10.5281/zenodo.24864931)
+
 **Screen a lab-scale reaction recipe for scale-up failure modes, from the lab flask to the plant reactor.**
 
 *Ullage* is the headroom left above the liquid in a tank: the margin before trouble.
@@ -126,6 +128,14 @@ the central value).
 - [Literature review and novelty check](docs/literature-review.md)
 - [Software architecture and roadmap](docs/architecture.md)
 - [Changelog](CHANGELOG.md)
+
+## Citing
+
+Ullage is archived on Zenodo. To cite a specific version, use that version's DOI; version 0.3.0 is
+[10.5281/zenodo.24864932](https://doi.org/10.5281/zenodo.24864932). The DOI
+[10.5281/zenodo.24864931](https://doi.org/10.5281/zenodo.24864931) always resolves to the latest version.
+
+> Essel, E. K. *Ullage* (version 0.3.0). Zenodo, 2026. https://doi.org/10.5281/zenodo.24864932
 
 ## Licence
 
