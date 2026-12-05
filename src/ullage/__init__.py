@@ -9,4 +9,4 @@ from ullage.schema import Study
 from ullage.engine import run_study
 
 __all__ = ["Study", "run_study"]
-__version__ = "0.1.0.dev0"
+__version__ = "0.3.0"

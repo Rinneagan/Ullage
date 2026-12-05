@@ -138,6 +138,21 @@ EQUATIONS: list[tuple[str, str, str, str, str]] = [
      r"$X_z = V_z/V_\mathrm{bulk}$; $\langle c\rangle$ bulk concentrations, fixed for one circulation time. "
      r"F5 fails when the selectivity falls more than 3 points below the lab.",
      "Bałdyga & Bourne (1989); Verschuren (2001) ch. 2, 6"),
+    ("Mixing and agitation", "Gas-liquid mass transfer (F6)",
+     r"k_La = 0.026\left(\dfrac{P}{V}\right)^{0.4} v_s^{0.5}, \qquad \dfrac{r_{G,\max}}{k_La\,C^{*}} < 0.5",
+     r"Coalescing liquids; non-coalescing $k_La = 0.002\,(P/V)^{0.7} v_s^{0.2}$. $v_s$ superficial gas velocity, "
+     r"$C^{*}$ saturation concentration, $r_{G,\max}$ peak gas uptake at saturation. Warns from 0.1.",
+     "van't Riet (1979) via Labík et al. (2013) Eqs. 3-4; limits are project defaults"),
+    ("Mixing and agitation", "Just-suspended speed (F7)",
+     r"N_{js} = S\,\nu^{0.1}\left(\dfrac{g\,\Delta\rho}{\rho_L}\right)^{0.45} X^{0.13}\,d_p^{0.2}\,D^{-0.85}, \qquad N \geq N_{js}",
+     r"$X$ kg solid per 100 kg liquid, $d_p$ particle diameter, $S$ geometry constant given by the user. "
+     r"Warns below $1.2\,N_{js}$.",
+     "Zwietering (1958)"),
+    ("Heat transfer", "Heat-up time (F9)",
+     r"t_\mathrm{heat} = \dfrac{m\,c_p}{UA}\ln\dfrac{T_m - T_0}{T_m - T_p} \leq t_\mathrm{max}",
+     r"Initial charge $m$ from $T_0$ to $T_p$ with the jacket medium at $T_m$; reaction heat ignored. Warns above "
+     r"$0.8\,t_\mathrm{max}$.",
+     "Lumped heat balance; limits are user input and project default"),
     ("Heat transfer", "Process-side film coefficient",
      r"\mathrm{Nu} = \dfrac{h_i\,T}{k} = C\,\mathrm{Re}^{2/3}\,\mathrm{Pr}^{1/3}\left(\dfrac{\mu}{\mu_w}\right)^{m}, \qquad \mathrm{Pr} = \dfrac{c_p\,\mu}{k}",
      r"$C$ depends on the impeller; $(\mu/\mu_w)^m$ taken as 1 in v0.1.",
@@ -176,9 +191,10 @@ EQUATIONS: list[tuple[str, str, str, str, str]] = [
      "Stoessel (2020) Fig. 3.7, §3.3.2"),
     ("Uncertainty", "Model-uncertainty factors",
      r"h_i = f_h\,h_i^\mathrm{corr}, \qquad N_p = f_{N_p}\,N_p^\mathrm{corr}, \qquad \theta_{95} = f_\theta\,\theta_{95}^\mathrm{corr},"
+     r"\qquad E = f_E\,E^\mathrm{corr}, \qquad t_c = t_c^\mathrm{corr}/f_c,"
      r"\qquad \ln f \sim \mathcal{N}\!\left(0,\ (\ln \sigma_g)^2\right)",
      r"Lognormal factors with median 1 (so the normal run is unchanged). Default geometric sd $\sigma_g$: "
-     r"1.35 ($f_h$), 1.08 ($f_{N_p}$), 1.10 ($f_\theta$).",
+     r"1.35 ($f_h$), 1.08 ($f_{N_p}$), 1.10 ($f_\theta$), 1.20 ($f_E$, $f_c$; sampled only where F4/F5 run).",
      "Project defaults from the verification log (spread of published correlations)"),
     ("Uncertainty", "Probability of failure",
      r"P(\text{fail} \mid V) = \dfrac{1}{N}\sum_{k=1}^{N} \mathbf{1}\!\left[\text{margin}_k(V) < 0\right]",

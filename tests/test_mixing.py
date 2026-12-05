@@ -192,3 +192,35 @@ def test_feed_zone_chart_builds(scan):
 
     fig = charts.feed_zone_chart(scan)
     assert fig is not None and len(fig.data) == 2
+
+
+# -- Monte Carlo factors on the mixing correlations ---------------------------- #
+
+
+def test_mixing_factors_are_sampled_only_where_f4_f5_apply(example_study):
+    from ullage.uncertainty import uncertain_inputs
+
+    bourne_labels = [i.label for i in uncertain_inputs(Study.model_validate(_base()))]
+    assert "engulfment rate (E)" in bourne_labels and "circulating flow (Nc)" in bourne_labels
+    example_labels = [i.label for i in uncertain_inputs(example_study)]
+    assert not any("engulfment" in s or "circulating" in s for s in example_labels)
+
+
+@pytest.mark.slow
+def test_mixing_factors_act_on_circulation_time_and_engulfment():
+    def lab(uniform: bool = False, **factors):
+        d = _base()
+        d.setdefault("uncertainty", {}).update(factors)
+        if uniform:
+            d["lab"]["feed_point"] = {"eps_ratio": 1.0}
+        return Analysis(Study.model_validate(d)).lab
+
+    base, faster = lab(), lab(circulation_factor=2.0)
+    assert faster.t_circulation == pytest.approx(base.t_circulation / 2, rel=1e-9)
+    assert faster.feed_E_path[0][1] == pytest.approx(base.feed_E_path[0][1] / 2, rel=1e-9)
+    strong = lab(engulfment_factor=1.5)
+    assert strong.feed_E_path[0][0] == pytest.approx(1.5 * base.feed_E_path[0][0], rel=1e-9)
+    # One dissipation everywhere: faster engulfment, better selectivity. (Along the Rushton feed path the
+    # response is not monotonic: a faster rate also moves engulfment into the low-dissipation bulk region,
+    # and selectivity falls between factors 0.5 and 1.5 before rising; see docs/verification.md.)
+    assert lab(uniform=True, engulfment_factor=1.5).feed_zone_direct() > lab(uniform=True).feed_zone_direct()

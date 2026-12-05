@@ -3,7 +3,10 @@
 Implemented:
   F1 heat removal       F2 thermal runaway (Stoessel)
   F3 macromixing        F4 mesomixing (feed time)
-  F5 micromixing        F8 accumulation (semibatch)
+  F5 micromixing        F6 gas-liquid mass transfer (recipe.gas)
+  F7 solids suspension (recipe.solids)
+  F8 accumulation (semibatch)
+  F9 heat-up time (recipe.heat_up)
 F4 and F5 apply only to semibatch recipes whose fed reagent is shared by two or more
 reactions and reacts faster than the vessel circulates (a reaction zone at the feed point).
 """
@@ -17,6 +20,7 @@ from typing import Callable, Literal
 import numpy as np
 
 from ullage.context import Analysis, ScaleContext
+from ullage.correlations.multiphase import just_suspended_speed, kla
 from ullage.safety import stoessel_class
 from ullage.units import to_celsius
 
@@ -56,9 +60,11 @@ def _heat_removal(ctx: ScaleContext) -> FailureResult:
     V_t = iso.V * ctx.V  # iso run is per m³ of final volume
     Q_t = iso.Q_rx * ctx.V
     capacity = np.array([ctx.UA(v) for v in V_t]) * dT_drive
-    with np.errstate(divide="ignore"):
-        ratio_t = np.where(capacity > 0, Q_t / capacity, np.inf)
-    i = int(np.argmax(ratio_t))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio_t = np.where(capacity > 0, Q_t / capacity, np.where(Q_t > 0, np.inf, 0.0))
+    # Report the moment that needs the most cooling. With no cooling capacity (coolant at or
+    # above T_process) every heat-releasing moment has an infinite ratio: report the peak release.
+    i = int(np.argmax(Q_t)) if np.isinf(ratio_t).any() else int(np.argmax(ratio_t))
     ratio = float(ratio_t[i])
     q_peak = float(Q_t[i])
     q_specific = q_peak / (iso.rho * V_t[i])
@@ -72,11 +78,15 @@ def _heat_removal(ctx: ScaleContext) -> FailureResult:
         verdict = "WARN"
     else:
         verdict = "OK"
+    if dT_drive > 0:
+        need = (f"needs {ratio:.0%} of the jacket's maximum cooling ({capacity[i] / 1e3:.3g} kW with coolant at "
+                f"{to_celsius(ctx.T_coolant_min):.0f} °C)")
+    else:
+        need = (f"but the coolant is at {to_celsius(ctx.T_coolant_min):.0f} °C, not below the process "
+                "temperature, so the jacket removes heat only once the batch has warmed up")
     explanation = (
-        f"Peak heat release {q_peak / 1e3:.3g} kW ({q_specific:.3g} W/kg) needs {ratio:.0%} of the "
-        f"jacket's maximum cooling ({capacity[i] / 1e3:.3g} kW with coolant at "
-        f"{to_celsius(ctx.T_coolant_min):.0f} °C). With the real jacket the batch runs up to "
-        f"{overheat:.1f} K above {to_celsius(T_p):.0f} °C."
+        f"Peak heat release {q_peak / 1e3:.3g} kW ({q_specific:.3g} W/kg) {need}. With the real jacket the "
+        f"batch runs up to {overheat:.1f} K above {to_celsius(T_p):.0f} °C."
     )
     if sim.boiled:
         explanation += (
@@ -263,6 +273,123 @@ def _accumulation(ctx: ScaleContext) -> FailureResult:
     return FailureResult("F8", ctx.V, crit.accumulation_fail - X, verdict, {"X_ac_max": X}, explanation)
 
 
+# --------------------------------------------------------------------------- #
+# F6 gas-liquid mass transfer
+# --------------------------------------------------------------------------- #
+
+
+def gas_demand_peak(analysis: Analysis) -> float:
+    """Peak consumption rate of the gas reactant, mol/m³/s, with the dissolved gas at saturation
+    (isothermal, perfectly mixed run)."""
+    gas = analysis.recipe.gas
+    iso, model = analysis.iso, analysis.model
+    g = model.index[gas.species]
+    r = model.rates_many(iso.n / iso.V, iso.T)
+    return float(np.max(np.maximum(-model.nu[:, g], 0.0) @ r))
+
+
+def _gas_transfer(ctx: ScaleContext) -> FailureResult:
+    crit = ctx.study.criteria
+    gas = ctx.study.recipe.gas
+    lab = ctx.analysis.lab
+    v_s = gas.superficial_velocity
+    if gas.scaleup == "constant_vvm":  # same gas volume per liquid volume: v_s grows with the liquid height
+        v_s *= ctx.geom.liquid_height(ctx.V) / lab.geom.liquid_height(lab.V)
+    k_la = kla(ctx.agitation.P_per_V, v_s, gas.coalescing)
+    capacity = k_la * gas.C_sat
+    demand = gas_demand_peak(ctx.analysis)
+    ratio = demand / capacity
+    verdict: Verdict = "FAIL" if ratio >= crit.gas_ratio_fail else ("WARN" if ratio >= crit.gas_ratio_warn else "OK")
+    explanation = (
+        f"Peak {gas.species} uptake {demand:.3g} mol/m³/s (at saturation) is {ratio:.0%} of the most the vessel can "
+        f"transfer, kLa·C_sat = {k_la:.3g} 1/s × {gas.C_sat:.3g} mol/m³ (van't Riet, P/V {ctx.agitation.P_per_V:.3g} "
+        f"W/m³, gas velocity {v_s * 1e3:.3g} mm/s). For a reaction first order in the dissolved gas the rate falls "
+        f"to about {1 / (1 + ratio):.0%} of the saturated rate (limits: warn {crit.gas_ratio_warn:.0%}, fail "
+        f"{crit.gas_ratio_fail:.0%}). Ungassed P/V is used; sparging lowers the power, so kLa is optimistic."
+    )
+    return FailureResult(
+        "F6", ctx.V, crit.gas_ratio_fail - ratio, verdict,
+        {"gas_ratio": ratio, "kLa": k_la, "v_s": v_s, "gas_demand": demand}, explanation,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# F7 solids suspension
+# --------------------------------------------------------------------------- #
+
+
+def _solids_suspension(ctx: ScaleContext) -> FailureResult:
+    crit = ctx.study.criteria
+    solids = ctx.study.recipe.solids
+    p = ctx.study.recipe.properties
+    S = ctx.design.impeller.S_js
+    N_js = just_suspended_speed(S, p.mu / p.rho, solids.rho_s, p.rho, solids.loading, solids.d_p, ctx.geom.D)
+    N = ctx.agitation.N
+    if N_js <= 0:
+        return FailureResult("F7", ctx.V, math.inf, "OK", {"suspension_ratio": math.inf, "N_js": 0.0},
+                             "The particles are not denser than the liquid; they do not settle.")
+    ratio = N / N_js
+    verdict: Verdict = "FAIL" if ratio < 1 else ("WARN" if ratio < crit.suspension_ratio_warn else "OK")
+    explanation = (
+        f"Agitator at {N * 60:.0f} rpm against a just-suspended speed of {N_js * 60:.0f} rpm (Zwietering, S {S:.3g}, "
+        f"{solids.d_p * 1e6:.0f} µm particles, {solids.loading:.3g} kg per 100 kg liquid): {ratio:.2f} × N_js. "
+        "Below 1 particles rest on the base, so the solid–liquid contact and any dissolution differ from the lab."
+    )
+    return FailureResult(
+        "F7", ctx.V, math.log10(ratio), verdict, {"suspension_ratio": ratio, "N_js": N_js}, explanation,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# F9 heat-up time
+# --------------------------------------------------------------------------- #
+
+
+def heat_up_time(ctx: ScaleContext) -> float:
+    """Seconds to bring the initial charge from T_start to T_process with the jacket at T_medium
+    (lumped batch, constant UA, no reaction heat): t = m cp / UA · ln((T_m - T_0)/(T_m - T_p))."""
+    recipe = ctx.study.recipe
+    hu = recipe.heat_up
+    T0, Tm, Tp = hu.T_start, hu.T_medium, recipe.T_process
+    if math.isclose(T0, Tp):
+        return 0.0
+    if (Tm - Tp) * (Tp - T0) <= 0:  # the medium is not beyond T_process on the far side from T_start
+        return math.inf
+    f = recipe.feed.volume_fraction if recipe.feed else 0.0
+    V0 = ctx.V * (1.0 - f)
+    p = recipe.properties
+    return p.rho * V0 * p.cp / ctx.UA(V0) * math.log((Tm - T0) / (Tm - Tp))
+
+
+def _fmt_time(t: float) -> str:
+    if not math.isfinite(t):
+        return "never"
+    return f"{t / 60:.0f} min" if t < 2 * 3600 else f"{t / 3600:.1f} h"
+
+
+def _heat_up(ctx: ScaleContext) -> FailureResult:
+    crit = ctx.study.criteria
+    hu = ctx.study.recipe.heat_up
+    t = heat_up_time(ctx)
+    t_lab = heat_up_time(ctx.analysis.lab)
+    ratio = t / hu.max_time
+    verdict: Verdict = "FAIL" if ratio > 1 else ("WARN" if ratio > crit.heat_up_warn else "OK")
+    if math.isfinite(t):
+        explanation = (
+            f"The initial charge takes {_fmt_time(t)} to go from {to_celsius(hu.T_start):.0f} to "
+            f"{to_celsius(ctx.study.recipe.T_process):.0f} °C with the jacket at {to_celsius(hu.T_medium):.0f} °C "
+            f"(lab: {_fmt_time(t_lab)}; acceptable: {_fmt_time(hu.max_time)}). Area per volume falls as the vessel "
+            "grows, so heating slows; reactions that start during heat-up run longer at lower temperature."
+        )
+    else:
+        explanation = (
+            f"With the jacket at {to_celsius(hu.T_medium):.0f} °C the charge never reaches "
+            f"{to_celsius(ctx.study.recipe.T_process):.0f} °C."
+        )
+    margin = 1.0 - ratio if math.isfinite(ratio) else -math.inf
+    return FailureResult("F9", ctx.V, margin, verdict, {"heat_up_s": t, "heat_up_lab_s": t_lab}, explanation)
+
+
 MODES: list[FailureMode] = [
     FailureMode("F1", "Heat removal", "1 - heat/cooling ratio", lambda a: True, _heat_removal),
     FailureMode("F2", "Thermal runaway (Stoessel)", "K of MTSR below T_D24", lambda a: True, _stoessel),
@@ -276,8 +403,20 @@ MODES: list[FailureMode] = [
         lambda a: a.mixing_sensitive, _micromixing,
     ),
     FailureMode(
+        "F6", "Gas-liquid mass transfer", "fail limit - gas demand / (kLa C_sat)",
+        lambda a: a.recipe.gas is not None, _gas_transfer,
+    ),
+    FailureMode(
+        "F7", "Solids suspension", "log10(N / N_js)",
+        lambda a: a.recipe.solids is not None, _solids_suspension,
+    ),
+    FailureMode(
         "F8", "Feed accumulation", "fail limit - X_ac,max",
         lambda a: a.recipe.mode == "semibatch", _accumulation,
+    ),
+    FailureMode(
+        "F9", "Heat-up time", "1 - heat-up time / acceptable time",
+        lambda a: a.recipe.heat_up is not None, _heat_up,
     ),
 ]
 

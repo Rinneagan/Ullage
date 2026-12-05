@@ -73,7 +73,9 @@ class Analysis:
         if self.recipe.feed is None or not self.competing_feed:
             return False
         largest = ScaleContext(self, max(self.study.plant.scales))
-        t_c = max(largest.t_circulation, self.lab.t_circulation)
+        # Gate on the nominal circulation time, so a Monte Carlo sample of the circulation factor
+        # cannot switch F4/F5 on or off.
+        t_c = max(largest.t_circulation, self.lab.t_circulation) * self.study.uncertainty.circulation_factor.nominal
         return self.feed_reaction_time < t_c
 
     @cached_property
@@ -233,7 +235,8 @@ class ScaleContext:
     def t_circulation(self) -> float:
         imp = self.design.impeller
         with suppress_warnings():
-            return circulation_time(self.geom.V_working, self.agitation.N, self.geom.D, imp.type, imp.Nc)
+            t_c = circulation_time(self.geom.V_working, self.agitation.N, self.geom.D, imp.type, imp.Nc)
+        return t_c / self.study.uncertainty.circulation_factor.nominal  # factor multiplies the circulating flow
 
     @cached_property
     def feed_E_path(self) -> list[tuple[float, float]]:
@@ -245,7 +248,8 @@ class ScaleContext:
         path, t = [], 0.0
         for ratio, duration in segments:
             t += duration * self.t_circulation
-            path.append((engulfment_rate(ratio * self.eps_mean, nu), t))
+            E = engulfment_rate(ratio * self.eps_mean, nu) * self.study.uncertainty.engulfment_factor.nominal
+            path.append((E, t))
         return path
 
     def feed_zone_direct(self) -> float | None:

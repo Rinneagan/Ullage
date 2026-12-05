@@ -1,0 +1,71 @@
+# Acetic anhydride hydrolysis, semibatch, scaled to 2500 L (validation case 4: industrial cross-check)
+#
+#   [P21] M. C. C. Pereira, "Reaction Calorimetry and Thermodynamic & Kinetic Modelling Towards a
+#         faster Chemistry Development", MSc thesis, Instituto Superior Técnico, Lisbon (Oct 2021),
+#         work done at Hovione, supervised by F. Ataíde. Chapter 2, thesis pages 13-21.
+#   [Z03] A. Zogg, PhD thesis, ETH Zürich (2003), the lab experiments [P21] fitted (not read directly).
+#
+# The comparison is with the scale-up prediction [P21] made with DynoChem from the same kinetics,
+# not with plant measurements. Values marked ASSUMED are not given in [P21]. Full notes: SOURCE.md.
+
+name: "Acetic anhydride hydrolysis, 2500 L (Hovione / Pereira 2021)"
+description: >
+  A 334:277 g mixture of acetic anhydride and acetic acid (0.71 mol Ac2O per mol AcOH) is dosed into dilute HCl
+  at 25 °C; Ac2O + H2O -> 2 AcOH. Kinetics fitted to reaction calorimetry and IR at 25-55 °C [P21]. The
+  plant prediction in [P21] is a 2500 L reactor with a 25 °C jacket and a 30 min feed.
+
+recipe:
+  T_process: 25 °C          # SOURCED [P21 p.20]: jacket 25 °C, isothermal lab runs at 25 °C
+  MTT: 100 °C               # ASSUMED: open vessel, boiling point of the aqueous batch
+  system: open
+  completion: 0.99
+  hold_time: 2 h
+  properties:
+    rho: 1004 kg/m3         # DERIVED: 2365 L water + 135 L feed at 1067 kg/m3, over 2500 L
+    cp: 4050 J/kg/K         # ASSUMED: mass average of water (4180) and the feed (~2000)
+    mu: 1.0 mPa*s           # ASSUMED: dilute aqueous
+    k: 0.6 W/m/K            # ASSUMED: water
+  initial:
+    H2O: 55.3 mol/L         # DERIVED: 0.1 N HCl, essentially water at 25 °C (997/18.015)
+  feed:
+    concentrations:         # DERIVED from the 334:277 g mixture [P21 p.14] with pure-component densities
+      Ac2O: 5.71 mol/L      # 3.272 mol in 572.8 mL
+      AcOH: 8.05 mol/L
+    volume_fraction: 0.054  # DERIVED: 4.5 L/min for 30 min = 135 L [P21 p.20], over 2500 L (ASSUMED final volume)
+    dosing_time: 30 min     # SOURCED [P21 p.20]
+    T_feed: 25 °C           # ASSUMED
+  reactions:
+    - name: hydrolysis      # SOURCED [P21 Table 2.1]: Ea 55.2 kJ/mol, ln k0 = 12.2 (k0 in L/mol/s), dH -57.9 kJ/mol
+      stoich: {Ac2O: -1, H2O: -1, AcOH: 2}
+      k_ref: 4.244e-5 L/mol/s   # = exp(12.2) exp(-55200/(R 298.15))
+      T_ref: 25 °C
+      Ea: 55.2 kJ/mol
+      dH: -57.9 kJ/mol
+  decomposition:
+    T_D24: 200 °C           # ASSUMED: no decomposition data; stable aqueous acetic acid
+
+lab:                        # [P21 p.14]: dosed into 35 mL HCl at 5 mL/min in a reaction calorimeter
+  V_working: 37 mL          # DERIVED: 35 mL / (1 - 0.054)
+  N: 500 rpm                # ASSUMED
+  H_over_T: 1.0
+  impeller: {type: pitched_blade, D_over_T: 0.5}   # ASSUMED
+  jacket:
+    T_coolant_min: 0 °C     # ASSUMED: thermostat
+    h_jacket: 1500 W/m2/K
+    wall_thickness: 3 mm
+    wall_k: 1.0 W/m/K
+
+plant:
+  scales: [100 L, 1 m3, 2.5 m3]
+  scaleup_rule: constant_P_per_V
+  vessel:
+    H_over_T: 1.0           # ASSUMED
+    impeller: {type: retreat_curve, D_over_T: 0.6}   # ASSUMED: glass-lined plant reactor
+    jacket:
+      T_coolant_min: 25 °C  # SOURCED [P21 p.20]: jacket temperature imposed at 25 °C
+      T_coolant_max: 25 °C
+      U: 343.5 W/m2/K       # DERIVED: UA = 2918.8 W/K at 2500 L [P21 p.19] over Ullage's wetted area (8.50 m2)
+
+uncertainty:
+  samples: 200
+  seed: 1

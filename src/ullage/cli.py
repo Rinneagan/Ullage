@@ -25,6 +25,8 @@ def run(
     detail: bool = typer.Option(False, "--detail", help="Also print a per-scale table."),
     mc: int = typer.Option(0, "--mc", help="Monte Carlo samples (0 = off). Try 200.", min=0),
     seed: int | None = typer.Option(None, "--seed", help="Random seed for the Monte Carlo sample."),
+    report: Path | None = typer.Option(None, "--report", dir_okay=False,
+                                       help="Also write a self-contained HTML report to this file."),
 ) -> None:
     """Screen a study across scales and print the verdicts."""
     _utf8_stdout()
@@ -37,7 +39,9 @@ def run(
     except ValidationError as exc:
         typer.echo(f"Problem in {study_file}:\n{exc}", err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo(text_report(run_study(study), detail=detail))
+    scan = run_study(study)
+    typer.echo(text_report(scan, detail=detail))
+    mc_result = None
     if mc:
         from ullage.uncertainty import run_monte_carlo
 
@@ -46,7 +50,13 @@ def run(
                 typer.echo(f"\r  Monte Carlo: {done}/{total} samples", nl=done == total, err=True)
 
         typer.echo("")
-        typer.echo(mc_report(run_monte_carlo(study, samples=mc, seed=seed, progress=progress)))
+        mc_result = run_monte_carlo(study, samples=mc, seed=seed, progress=progress)
+        typer.echo(mc_report(mc_result))
+    if report is not None:
+        from ullage.html_report import html_report
+
+        report.write_text(html_report(scan, mc_result), encoding="utf-8")
+        typer.echo(f"\nReport written to {report}")
 
 
 @app.command()

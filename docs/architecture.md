@@ -302,8 +302,8 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 | **v0.1** | 3–5 | Schema, geometry, power/blend/heat correlations, batch+semibatch ODE, F1, F2, F3, F8, deterministic scan, CLI text output | Methods §2–3 |
 | **v0.2** ✅ | 6–7 | Meso/micromixing (F4, F5) + competitive-consecutive kinetics; Bourne / Villermaux–Dushman cases | **RQ1** |
 | **v0.3** ✅ | 8–9 | Monte Carlo, P(fail) curves, V_crit distribution, Sobol | **RQ3** |
-| **v0.4** (T2 ✅, Morton ✅) | 10–11 | T2 MCMT case, Bechamp case, HTML report | **RQ2, RQ4** |
-| **v0.5** | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
+| **v0.4** (T2 ✅, Morton ✅, Ac₂O cross-check ✅, HTML report ✅) | 10–11 | T2 MCMT case, Bechamp case, HTML report | **RQ2, RQ4** |
+| **v0.5** (F6, F7, F9 ✅ first version; Streamlit UI ✅) | 12–13 | kLa (F6), suspension (F7), heat-up (F9), boundary diagrams, Streamlit UI | Discussion, extensions |
 | **v1.0** | 14–16 | Docs, correlation table, benchmark dataset release, Zenodo DOI | Submission + JOSS paper |
 
 > **v0.2 as built (2026-12-03), feed-zone mixing:** F4 and F5 apply when a semibatch feed is consumed by
@@ -334,6 +334,37 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 > Carlo report (P(fail) per vessel) and the web Overview page. Motivated by Morton: similarity gave 2.8 %
 > of the CSB's ~10 % loss of area per gallon; the actual kettles give 8.5 %. Flat-base approximation as
 > before (dished heads still open).
+>
+> **v0.4, RQ4 status (2026-12-05):** the *OPR&D* cases named in RQ4 (Hovione impurity, AbbVie hot spots,
+> GSK solids) could not be read: the full texts are not open and the Hovione case exists only as an AIChE
+> abstract without numbers. As a stand-in, `cases/hovione_ac2o/` compares Ullage with an industrial
+> DynoChem prediction from the same Hovione group (Pereira 2021, MSc thesis): acetic anhydride hydrolysis,
+> 30 min feed into 2500 L with a 25 °C jacket. Peak accumulation 21.2 % vs 20 %, 27.8 °C vs 27.6 °C at the
+> end of the feed; with the 2 h 13 min feed 5.7 % vs the 5 % target. Model against model, not plant data.
+> The Bechamp case was not added: it is a solid–liquid, mass-transfer-limited reaction that Ullage does not
+> model (Camps et al., KU Leuven). Fix found on the way: F1 with the coolant at the process temperature
+> reported "0 kW needs inf%"; it now reports the peak release and says the jacket has no driving force.
+>
+> **v0.5, F6, F7, F9 as built (2026-12-05):** optional recipe sections switch them on.
+> `recipe.gas` (F6): the gas reactant is held at saturation in every kinetic run (the lab is taken as free of
+> transfer limits); F6 compares the peak uptake with kLa·C_sat from van't Riet (1979), ungassed P/V, with the
+> gas velocity held or scaled at constant vvm. Fails at 0.5, warns at 0.1 (project defaults; for a reaction
+> first order in the gas the rate falls to 1/(1 + ratio)). `recipe.solids` (F7): Zwietering's N_js with the
+> geometry constant `impeller.S_js` supplied by the user (no default); fails below N_js, warns below 1.2 N_js.
+> `recipe.heat_up` (F9): lumped heat-up time of the initial charge, m c_p/UA · ln((T_m − T_0)/(T_m − T_p)),
+> against a user limit `max_time`; warns above 0.8 of it. None of the three has a validation case yet;
+> Zwietering's form and the van't Riet validity range are TODO-verify (docs/verification.md).
+
+> **v0.4, second mixing data set for RQ1 (2026-12-05): none found in open sources.** RQ1 still rests on one
+> data set (Verschuren 2001). Searched: open theses and repositories for a mixing-sensitive reaction (Bourne
+> reactions, iodide–iodate) measured in stirred vessels of two or more sizes. Checked and rejected:
+> Martín Díaz (2022, Luleå MSc, DiVA) has vessel calculations and heat-transfer tests but no reaction
+> measurements; the TU/e
+> thesis "Feed stream mixing in stirred tank reactors" is Verschuren's own. Known candidates that need
+> library access: Fournier, Falk & Villermaux (1996, *Chem. Eng. Sci.*, iodide–iodate in 1 and 20 L tanks);
+> Dell'Ava & Bourne (1987, *Chem. Eng. Res. Des.*, "Micro- and macro-mixing in stirred tank reactors of
+> different sizes"). Both are known only from search abstracts so far. The paper must state that
+> RQ1 is validated on one data set until one of these is added.
 >
 > **v0.4, Morton case (2026-12-03):** `cases/morton_y96/` reconstructs the 1998 Morton Yellow 96 runaway
 > from the CSB report and public-meeting transcript. No kinetic model is published, so the rate constant is

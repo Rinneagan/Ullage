@@ -34,7 +34,7 @@ A value reaches **verified** only after a primary-source check. Nothing in the p
 
 | Impeller | Np turbulent in code | Open sources | Status | Laminar Kp in code | Open sources | Status |
 |---|---|---|---|---|---|---|
-| Rushton (6-blade disc) | **5.0** | Thermopedia "Agitation devices" ≈5 [P1]; textbook mixing chapter table 5.0 [P2]; bioprocesstools 5.0 (range 5–6) [P3]; checalc 5.5 (Bates et al. 1963) [B2] | cross-checked (5.0–5.5; use range in Monte Carlo) | **70** | checalc (Nagata 1975) [B2] only | TODO-verify |
+| Rushton (6-blade disc) | **5.0** | Thermopedia "Agitation devices" ≈5 [P1]; textbook mixing chapter table 5.0 [P2]; bioprocesstools 5.0 (range 5–6) [P3]; checalc 5.5 (Bates et al. 1963) [B2] | cross-checked (5.0–5.5; use range in Monte Carlo) | **70** | checalc (Nagata 1975) [B2]; C&R Vol. 6 Fig. 10.59 | verified (chart reading; see the books table below) |
 | Pitched blade 4×45° | **1.3** | bioprocesstools 1.27 (ref. range 1.2–1.7) [P3]; several sources ≈1.3; checalc 1.37 [B2]; Thermopedia ≈1 [P1] | cross-checked | **43.2** (was 50) | AIChE CEP 2018 [P4]; checalc [B2] | cross-checked |
 | Hydrofoil (narrow, e.g. A310) | **0.3** | bioprocesstools 0.3 (0.30–0.50) [P3]; checalc 0.27–0.33 [B2] | cross-checked | **27.4** (was 40) | AIChE CEP 2018 [P4]; checalc [B2] | cross-checked |
 | Retreat curve (glass-lined) | **0.70** (was 0.6) | checalc 0.70 [B2]; Chomcharn & Armenante 2011 measured ≈0.7 with four baffles, ≈0.5 with one beavertail baffle, 0.2–0.3 unbaffled [P6]. See follow-up below | **cross-checked for a fully baffled tank only**. Single-baffle glass-lined vessels: **users should enter Np ≈ 0.5 or vendor data** | **50** | checalc [B2] only; matters only for Re < ~70 | TODO-verify |
@@ -50,7 +50,7 @@ Form: Nu = C·Re^(2/3)·Pr^(1/3)·(μ/μ_w)^m, with the viscosity correction tak
 | Impeller | C in code | Open sources | Status |
 |---|---|---|---|
 | Rushton | **0.54** (was **0.74**) | Perry's 9th Table 18-1 via checalc [B2]; *Chemical and Process Engineering* 2021 paper: 0.54·Re^0.675 [H1]. checalc notes Dream (1999) gives 0.74 for Re > 400 | cross-checked. **Correction:** our 0.74 was Dream's value; the standard Perry's value is 0.54. Using 0.54 is also conservative for the heat-removal check. |
-| Pitched blade | **0.53** | Perry's Table 18-1 via checalc [B2] (with m = 0.24) | TODO-verify (one source) |
+| Pitched blade | **0.53** | Perry's Table 18-1 via checalc [B2] (with m = 0.24); Perry's 9th Table 18-1 read directly | verified (Perry's), but fitted only for 80 < Re < 200; the code warns above that range |
 | Hydrofoil | **0.54** (was **0.31**) | No hydrofoil-specific constant found (searched again 2026-12-03, see follow-up below). checalc uses the propeller value as a proxy [B2]. AIChE 2021 heating-time study tested A310 but gives no fitted constant [H2] | TODO-verify. The old 0.31 had no traceable source and was replaced. |
 | Retreat curve | **0.33** | Dream (1999), *Chemical Engineering*, via checalc [B2]; Thermopedia's agitated-vessel table also lists 0.33 for a retreat curve [H5], seen only in a search snippet | TODO-verify (equation form of the second source unconfirmed) |
 | Validity | Re ≥ 400 | Dream's 0.74 stated for Re > 400 | TODO-verify for the Perry's constants |
@@ -90,9 +90,9 @@ Sources: [V01] Verschuren, PhD thesis, TU Eindhoven (2001), doi:10.6100/IR547715
 |---|---|---|---|
 | Engulfment rate | E = **0.058**·(ε/ν)^½, valid for Sc < 4000 | [J15 Eqs. 53–54 and text]; [V01 ch. 2 Eq. 2, ch. 6 Eq. 2]; both cite Bałdyga & Bourne (1989) | **cross-checked**. Primary source (Bałdyga & Bourne, *Chem. Eng. J.* 42 (1989) 83) not read |
 | E-model equations | dV/dt = E·V(1 − X), dc/dt = E(1 − X)(⟨c⟩ − c) + R | [J15]; [V01 ch. 2 Eqs. 1–3 and 10–11, pp. 16–18: bulk constant for one circulation, elements of the volume fed in one t_c]. Verschuren limits self-engulfment by the dispersed plume volume (his mesomixing model); Ullage uses the bulk volume | **cross-checked**. The semibatch bookkeeping (feed groups, excess rate only, Richardson extrapolation) is Ullage's own; see `micromixing.py` |
-| Circulation number, Rushton | N_c = 2.1 (flow number 0.7 × circulation ratio 3) | [V01 ch. 2 p. 18, Eqs. 11–13, quoting Schoenmakers 1998] | TODO-verify (one source) |
+| Circulation number, Rushton | N_c = 2.1 (flow number 0.7 × circulation ratio 3) | [V01 ch. 2 p. 18, Eqs. 11–13, quoting Schoenmakers 1998]. Flow number: Grenville et al. (2017) [G17] Table 1 gives 0.65 | flow number cross-checked; circulation ratio 3 TODO-verify (one source). The validation results do not depend on it (see the dependency audit below) |
 | Circulation number, retreat curve | N_c = 0.4 | [V01 ch. 6 p. 123]: from LDV just above the impeller | TODO-verify (one measurement, one vessel) |
-| Circulation number, pitched blade, hydrofoil | 0.79, 0.55 | commonly quoted pumping numbers; no circulation ratio found | TODO-verify. Pumping flow alone overestimates t_c, which is conservative for F4 |
+| Circulation number, pitched blade, hydrofoil | 0.79, 0.55 | pumping numbers; [G17] Table 1: 0.80 (pitched blade), 0.52 (narrow-blade hydrofoil), 0.66 (wide-blade hydrofoil). No circulation ratio found | cross-checked as pumping numbers. Pumping flow alone overestimates t_c, which is conservative for F4 |
 | Reaction-time criterion for F4/F5 | apply when 1/(k·c₀) of a fed reagent < t_c of the largest vessel | [J15 Eq. 3] (characteristic reaction time); [V01 ch. 7 Eq. 1] (compare with mixing times) | cross-checked (form); the comparison with t_c is Ullage's choice |
 | F4 factor | t_feed ≥ **80** t_c | [V01 ch. 6 p. 126]: product distribution independent of feed time beyond about 50 t_c at 1.12 Hz and 80 t_c at 2.97 and 6.67 Hz. [V01 Fig. 2-7], 19 L Rushton: still 0.180 → 0.162 ethanol between 60 and 98 t_c | one source; 80 is its upper value. Project default |
 | F5 limits | warn at a 1 point, fail at a 3 point fall in selectivity from the lab | none | project default |
@@ -108,6 +108,26 @@ single-baffle range 0.5–0.7 is supported, and Kp = 50 now has a second, rough,
 [V01 ch. 6 Table 2]: 0.63 m³ vessel with a Pfaudler impeller, first Bourne reaction, baffled, ε 0.07 m²/s³:
 97 % monosubstituted product measured, 97.2 % from the E-model with the mean dissipation. A plant-scale point that
 supports using the mean dissipation (`eps_ratio` 1) for this impeller.
+
+**Monte Carlo factors (2026-12-05), project defaults.** `uncertainty.engulfment_factor` multiplies E and
+`uncertainty.circulation_factor` multiplies the circulating flow (t_c divided by it); both lognormal with
+median 1 and geometric sd 1.2 (95 %: ×/÷ 1.43). Basis: the local dissipation at the feed is known to about a
+factor 2 (Verschuren's flow maps 2 and 3 differ by up to 2.7× in the impeller region), and E ∝ ε^½; the
+circulation ratio has one source (3) and is taken as 2–4. Sampled only where F4/F5 run. Along a feed path the
+F5 selectivity is not monotonic in E (see `cases/verschuren_bourne3/SOURCE.md`, Monte Carlo).
+
+### Gas–liquid mass transfer and solids suspension: `correlations/multiphase.py` (2026-12-05)
+
+| Item | Value in code | Check | Status |
+|---|---|---|---|
+| van't Riet kLa, coalescing | 0.026 (P/V)^0.4 v_s^0.5 | [K13] Eq. 3, quoting van't Riet (1979); same constants in the biosteam aeration module | cross-checked |
+| van't Riet kLa, non-coalescing | 0.002 (P/V)^0.7 v_s^0.2 | [K13] Eq. 4; [K13] notes the P/V exponent for non-coalescing liquids varies widely between studies | cross-checked |
+| van't Riet validity range | none set | original (Ind. Eng. Chem. Process Des. Dev. 18 (1979) 357) not read | TODO-verify |
+| Zwietering N_js form and exponents | S ν^0.1 (gΔρ/ρ_L)^0.45 X^0.13 d_p^0.2 D^-0.85 | as widely quoted; original (Chem. Eng. Sci. 8 (1958) 244) and the open review by Aida et al. (2023) not reachable | TODO-verify |
+| Zwietering S | no default; user input `impeller.S_js` | depends on impeller, D/T and clearance | user input |
+
+F6 uses ungassed P/V; sparging lowers the power (by an amount that depends on the impeller and gas rate), so
+kLa is optimistic and F6 errs on the unsafe side. F6, F7 and F9 have no validation case yet.
 
 ### Thermal safety: `safety.py`
 
@@ -217,6 +237,36 @@ Example study, heat-removal (F1) critical scale vs. the pitched-blade jacket con
 | Disc turbine power number | Fig. 10.59, p. 473 (Uhl & Gray 1967), curve 1 | Turbulent Np ≈ 5; laminar Np ≈ 70 at Re = 1 (read from chart) | Yes (Np 5.0, Kp 70) | **verified** (chart reading, ±10 %) |
 | Power-requirement guide | Table 10.14, p. 471 | Typical kW/m³ by duty (e.g. heat transfer 0.03–1.0 kW/m³) | Useful sanity check for P/V | reference |
 
+## Paper dependency audit (2026-12-05)
+
+Rule: nothing in the paper may rest on a TODO-verify value. Below, each validation result is checked
+against the values still marked TODO-verify. "Not used" means the case overrides the value with a
+sourced one or the result does not pass through it.
+
+**Values still TODO-verify:** blend-time lower Re limit (200, a validity warning only); jacket constant
+C for the hydrofoil (propeller proxy) and the retreat curve (0.33); Rushton circulation ratio (3);
+retreat-curve circulation number (0.4); validity range Re ≥ 400 of the jacket constants.
+
+| Result in the paper | TODO-verify values it touches | Check | Rests on them? |
+|---|---|---|---|
+| T2 (RQ2): class 5 from lab scale; no-cooling runaway at 3.64 h; plant jacket cannot hold 422 K | none: plant U is set from the published UA; lab uses an assumed passive loss | - | no |
+| Morton: no-return temperature 120 °C (smallest pilot) → 103 °C (K-7), below the 108–110 °C hold | retreat-curve jacket C = 0.33 (plant kettles) | C from 0.22 to 0.50 (×0.67 to ×1.5): smallest pilot 116.5–122.0 °C, K-7 99.8–105.2 °C. Every value keeps the pilot above 110 °C and K-7 below 108 °C | no |
+| Verschuren (RQ1): RMS error 0.034; rise +0.078 and +0.050 vs +0.050 measured, 6 → 44 L at constant P/V | Rushton circulation number 2.1 (ratio 3) | Nc = 1.40, 1.95, 2.10, 2.80 (ratio 2, flow number 0.65, base, ratio 4): RMS 0.034–0.036, bias +0.022 to +0.027, rises +0.077 to +0.078 and +0.049 to +0.050. The feed path is in circulation times, so Nc cancels to first order | no |
+| Verschuren, Pfaudler vessel | retreat-curve Nc 0.4 | case input from the same thesis (vessel-specific, measured by LDV in that vessel) | no (case input, sourced) |
+| Verschuren scenario: F4 critical scale 843 L | Rushton Nc; F4 factor 80 (project default) | t_c ∝ 1/Nc, so this scale moves with Nc and with the factor | **yes**: report F4 critical scales as illustrations, not results |
+| Acetic anhydride cross-check: accumulation 21.2 % vs 20 %, 27.8 vs 27.6 °C | none: plant U from the published UA | - | no |
+| Example study (illustration only) | pitched-blade C (verified, but extrapolated beyond its fitted Re range) | see "Consequence" above: F1 critical scale moves ~3× over C 0.35–1.0 | illustration only; the Monte Carlo varies C |
+
+Scripts: `cases/morton_y96/sensitivity_jacket_c.py` and `cases/verschuren_bourne3/sensitivity_nc.py`. Both rerun `cases/*/analyse.py`
+functions with the one value changed (Morton: `impeller.C_h` on the plant vessels; Verschuren: `NQ`, `RC`
+and `impeller.Nc` together).
+
+**Open: Ullage vs Verschuren's own E-model in the Pfaudler vessel.** With the same inputs Ullage gives about 7 %
+more ethanol (0.287 vs 0.270 at 1.12 Hz). Kinetics, element volume, bulk update and the Rushton feed path were
+checked against the thesis and agree; no single input change closes the gap (it needs about 1.4 × the
+engulfment rate). The thesis's engulfment equation and discretisation equation did not survive PDF text
+extraction. The gap is conservative. Details: `cases/verschuren_bourne3/SOURCE.md`, Pfaudler paragraph.
+
 ---
 
 ## Sources (open, Stage 1)
@@ -232,6 +282,7 @@ Example study, heat-removal (F1) critical scale vs. the pitched-blade jacket con
 - **[P5]** Armenante et al., power numbers for a retreat-blade impeller under different baffling conditions. https://digitalcommons.njit.edu/fac_pubs/9309
 - **[P6]** Chomcharn & Armenante, AIChE Annual Meeting 2011, paper 233459 (abstract), power number of a retreat-blade impeller in a 60 L torispherical-bottom vessel with different baffling. https://aiche.confex.com/aiche/2011/webprogram/Paper233459.html
 - **[P7]** Sirasitthichoke & Armenante, *Ind. Eng. Chem. Res.* 56(36) (2017) 10123 (abstract only). https://pubs.acs.org/iecred/article-abstract/56/36/10123/867845/
+- **[G17]** R. K. Grenville, J. J. Giacomelli, G. Padron, D. A. R. Brown, "Mixing: impeller performance in stirred tanks", *Chemical Engineering*, August 2017, pp. 46–55, Table 1 (typical power and flow numbers). https://framatomebhr.com/Portals/0/PDF/Publications/Impeller-Perfomance-in-Stirred-Tanks.pdf
 - **[H1]** *Chemical and Process Engineering* 42(2) (2021) 139–156. https://yadda.icm.edu.pl/baztech/element/bwmeta1.element.baztech-40cb9cb9-3f97-4251-a2b3-fa0ea5239157/c/a07_int.pdf
 - **[H2]** AIChE 2021, "Effect of impeller type on heating times in a jacketed agitated vessel". https://aiche.org/academy/conferences/aiche-annual-meeting/2021/proceeding/paper/671c-effect-impeller-type-on-heating-times-jacketed-agitated-vessel
 - **[H3]** AIChE 2018, "Experimental and numerical heat transfer investigation in a mixing vessel with cooling jacket". https://www.aiche.org/conferences/aiche-annual-meeting/2018/proceeding/paper/457d-experimental-and-numerical-heat-transfer-investigation-mixing-vessel-cooling-jacket
@@ -241,6 +292,7 @@ Example study, heat-removal (F1) critical scale vs. the pitched-blade jacket con
 - **[H7]** *Chemical Engineering Transactions* 35 (2013) 165, HE-3 impeller heat transfer. https://www.aidic.it/cet/13/35/165.pdf
 - **[H8]** Rosa & de Moraes Junior (2017), IntechOpen chapter 53559. https://www.intechopen.com/chapters/53559
 - **[H9]** Johnson, Heggs & Mahmud, *Org. Process Res. Dev.* 20(2) (2016) 204–214. https://eprints.whiterose.ac.uk/id/eprint/95588/
+- **[K13]** L. Labík, T. Moucha, M. Kordač, "The design and scale-up of multiple-impeller fermenters for liquid film controlled processes", *Kem. Ind.* 62(5-6) (2013) 147–158, Eqs. 3–4. https://hrcak.srce.hr/file/149663
 - **[S1]** Comparison of methods for estimating TMRad from dynamic DSC with ADT24 from Dewar tests. https://www.sciencedirect.com/science/article/abs/pii/S0950423099000613
 - **[S2]** AKTS, "Estimation of time to maximum rate under adiabatic conditions". https://www.akts.ch/dwlds/Kinetics-TMRad-Thermal-Runaway.pdf
 - **[S3]** Purdue P2SAC, "Temperature at which time to maximum rate is 24 h". https://engineering.purdue.edu/P2SAC/research/documents/TemperatureMaximumRate.pdf

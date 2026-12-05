@@ -22,13 +22,15 @@ ENGULFMENT_CONSTANT = 0.058
 
 # Circulating flow = Nc·N·D³.
 NC_CIRCULATION = {
-    # Verschuren (2001) ch. 2 p. 18: flow number 0.7 and circulation ratio 3 (Schoenmakers 1998)
+    # Verschuren (2001) ch. 2 p. 18: flow number 0.7 and circulation ratio 3 (Schoenmakers 1998).
+    # Flow number cross-checked (Grenville et al. 2017: 0.65); the ratio 3 has one source (TODO-verify).
     "rushton": 2.1,
     # Verschuren (2001) ch. 6 p. 123: 0.4 measured by LDV above a glass-lined retreat curve impeller
     # (upper loop only; no loop assumed below the impeller)
     "retreat_curve": 0.4,
-    # TODO-verify: pumping (flow) numbers only, no circulation ratio found. Using the pumping flow
-    # overestimates t_c, which is conservative for F4.
+    # Pumping (flow) numbers only, no circulation ratio found; using the pumping flow overestimates t_c,
+    # which is conservative for F4. Cross-checked as pumping numbers: Grenville et al., Chem. Eng.
+    # (Aug 2017) Table 1 gives 0.80 (pitched blade) and 0.52 (narrow hydrofoil).
     "pitched_blade": 0.79,
     "hydrofoil": 0.55,
 }
@@ -49,7 +51,8 @@ def engulfment_rate(eps: float, nu: float) -> float:
 @correlation(
     "circulation_time",
     source="Verschuren (2001) PhD thesis, TU Eindhoven, ch. 2 and 6 (Rushton, retreat curve)",
-    notes="t_c = V/(Nc N D^3). Pitched-blade and hydrofoil Nc are pumping numbers (TODO-verify).",
+    notes="t_c = V/(Nc N D^3). Rushton circulation ratio and retreat-curve Nc have one source each "
+    "(TODO-verify); pitched-blade and hydrofoil Nc are pumping numbers (cross-checked as such).",
 )
 def circulation_time(V: float, N: float, D: float, impeller: str, Nc_override: float | None = None) -> float:
     Nc = Nc_override if Nc_override is not None else NC_CIRCULATION[impeller]

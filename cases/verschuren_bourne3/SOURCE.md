@@ -22,7 +22,7 @@ reaction loses selectivity, within experimental error?
 
 | Key | Source | Used for |
 |---|---|---|
-| [V01] | M. Verschuren, *Scale-up of mixing processes*, PhD thesis, Technische Universiteit Eindhoven (2001), doi:10.6100/IR547715. Printed page numbers (PDF page − 10). Chapter 2: Rushton turbine; chapter 6: glass-lined vessel with a Pfaudler retreat-curve impeller. | Vessels, concentrations, kinetics (quoting Bałdyga & Bourne 1999), flow maps, measured ethanol yields |
+| [V01] | I. L. M. Verschuren, *Feed stream mixing in stirred tank reactors*, PhD thesis, Technische Universiteit Eindhoven (2001), doi:10.6100/IR547715. Printed page numbers (PDF page − 10). Chapter 2: Rushton turbine; chapter 6: glass-lined vessel with a Pfaudler retreat-curve impeller. | Vessels, concentrations, kinetics (quoting Bałdyga & Bourne 1999), flow maps, measured ethanol yields |
 | [J15] | E. Jasińska, "Test reactions to study efficiency of mixing", *Chem. Process Eng.* 36 (2015) 171–208, doi:10.1515/cpe-2015-0013. | Rate constants (p. 179), k₂(T) (Eq. 29), reaction-time criterion (Eq. 3), E-model constant (Eqs. 53–54), mass-balance accuracy of the method |
 | [BB89] | J. Bałdyga, J. R. Bourne, "Simplification of micromixing calculations", *Chem. Eng. J.* 42 (1989) 83–92. | Engulfment model (via [V01] and [J15]; not read directly) |
 
@@ -119,13 +119,49 @@ at 6 Hz and 0.028 too high at 4 Hz, inside the ±0.03 experimental error in both
 **Pfaudler 6 L (mean dissipation, ε/ε̄ = 1).** Ullage 0.287, 0.165, 0.076 at 1.12, 2.97, 6.67 Hz, against
 Verschuren's own E-model curve 0.270, 0.152, 0.071 (read from the figure) and measured 0.219–0.230, 0.139–0.151,
 0.071. RMS error 0.042, 3/5 within ±0.03. Ullage gives about 7 % more ethanol than Verschuren's implementation of
-the same model at the two lower speeds. The cause was not found; candidates are his element-volume and
-bulk-update choices, which the thesis does not give in full.
+the same model at the two lower speeds.
+
+*Search for the cause (2026-12-05), not resolved.* Each input was changed on its own:
+
+| Variant | 1.12 Hz | 2.97 Hz | 6.67 Hz |
+|---|---|---|---|
+| Ullage as published | 0.287 | 0.165 | 0.076 |
+| ε from the initial volume (5.74 L), not the final one | 0.285 | 0.163 | 0.075 |
+| Np 0.8 instead of the measured 0.64 | 0.278 | 0.155 | 0.070 |
+| ν = 1.0·10⁻⁶ m²/s | 0.292 | 0.170 | 0.079 |
+| ε × 1.3 | 0.277 | 0.154 | 0.069 |
+| feed time 1200 s | 0.287 | 0.165 | 0.076 |
+| Verschuren's E-model (figure) | 0.270 | 0.152 | 0.071 |
+
+No plausible single change closes the gap; matching it needs about twice the dissipation (1.4 × the engulfment
+rate). Checked against the thesis and found the same: kinetics (k₁, k₂ at 298 K) [V01 p.24]; the element is the
+feed of one circulation time and the bulk is held constant for that time [V01 ch. 2 Eqs. 10–12; ch. 6]; the
+Rushton feed path (bulk at 0.15 v_tip from the feed point to the impeller region, then the radial impeller flow
+from the feed-pipe radius) [V01 ch. 2 Eqs. 19–20]. Verschuren's model also limits the growth of the mixed volume
+by self-engulfment inside the dispersing feed stream (Eqs. 3–9), which Ullage omits; that would raise his
+ethanol yield, not lower it, so it does not explain the gap. His engulfment equation (Eq. 2) and the
+discretisation (Eq. 4 of ch. 6) did not survive text extraction, so a different engulfment constant or a
+different element scheme remain possible causes. The gap is in the conservative direction (more side product).
 
 **Scenario in `study.yaml`** (6.3 L lab at 4 Hz, constant P/V to 10 m³, 10 min feed): F5 critical scale 13.2 L
 (the feed-zone selectivity falls more than 3 points below the lab's 84.7 % between 6.3 and 43.8 L; 74.9 % at
 10 m³); F4 critical scale 843 L (the 10 min feed falls below 80 circulation times); F3 fails from the lab (an
 instantaneous reaction cannot be kept uniform by blending, by construction).
+
+**Monte Carlo (RQ3)**, `ullage run cases/verschuren_bourne3/study.yaml --mc 100` (seed 1). Model factors on
+the engulfment rate and on the circulating flow (lognormal, median 1, geometric sd 1.2) are sampled together
+with the heat-transfer, power-number and blend-time factors:
+
+| Check | Critical scale, median [5–95 %] | P(fail) at 43.8 L / 1 m³ / 10 m³ | What drives it (S1) |
+|---|---|---|---|
+| F5 | 14.3 L [12 L – none] | 91 % / 91 % / 91 % | engulfment factor 0.34, circulation factor 0.07 |
+| F4 | 842 L [218 L – 3.12 m³] | 0 % / 58 % / 100 % | circulation factor 0.96 |
+
+F5 fails just above the lab in most samples; in 9 % it never falls 3 points below the lab. The engulfment
+factor explains about a third of the spread and its rank correlation is near zero (+0.07): along the Rushton
+feed path selectivity is not monotonic in the engulfment rate, because a faster rate also moves engulfment into
+the low-dissipation bulk region (at the lab, selectivity 0.871, 0.847, 0.807 and 0.951 at factors 0.5, 1, 1.5
+and 16). F4's critical scale is set almost entirely by the circulating flow, as expected from t_c ∝ 1/N_c.
 
 ### What the comparison supports
 

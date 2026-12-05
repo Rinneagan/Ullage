@@ -168,6 +168,36 @@ class Decomposition(_Model):
         return self
 
 
+class Gas(_Model):
+    """A reactant supplied from a gas phase (F6), such as hydrogen or oxygen.
+
+    In the kinetic runs its dissolved concentration is held at saturation, as if the lab had no
+    mass-transfer limitation; F6 then checks whether each vessel can transfer gas that fast.
+    Leave the species out of ``initial`` and ``feed``."""
+
+    species: str = Field(min_length=1)
+    C_sat: Concentration = Field(gt=0, description="Saturation concentration at process conditions")
+    superficial_velocity: _fixed("m/s") = Field(gt=0, description="Gas flow / vessel cross-section, at the lab")
+    coalescing: bool = Field(default=True, description="Water-like (true) or electrolyte, non-coalescing (false)")
+    scaleup: Literal["constant_superficial_velocity", "constant_vvm"] = "constant_superficial_velocity"
+
+
+class Solids(_Model):
+    """Suspended solid particles (F7), denser than the liquid."""
+
+    d_p: _fixed("m") = Field(gt=0, description="Particle diameter")
+    rho_s: _fixed("kg/m**3") = Field(gt=0, description="Particle density")
+    loading: float = Field(gt=0, description="kg solid per 100 kg liquid (Zwietering's X)")
+
+
+class HeatUp(_Model):
+    """Bringing the initial charge from its charging temperature to T_process (F9)."""
+
+    T_start: Temperature
+    T_medium: Temperature = Field(description="Heating (or cooling) medium temperature in the jacket")
+    max_time: Time = Field(gt=0, description="Longest acceptable heat-up time")
+
+
 class Recipe(_Model):
     T_process: Temperature
     MTT: Temperature
@@ -183,6 +213,20 @@ class Recipe(_Model):
     completion: float = Field(default=0.99, gt=0, lt=1)
     hold_time: Time = Field(default=8 * 3600.0, gt=0, description="Maximum hold after dosing")
     decomposition: Decomposition | None = None
+    gas: Gas | None = None
+    solids: Solids | None = None
+    heat_up: HeatUp | None = None
+
+    @model_validator(mode="after")
+    def _check_gas(self) -> "Recipe":
+        if self.gas is None:
+            return self
+        g = self.gas.species
+        if not any(rx.stoich.get(g, 0) < 0 for rx in self.reactions):
+            raise ValueError(f"gas species {g!r} is not a reactant of any reaction")
+        if g in self.initial or (self.feed is not None and g in self.feed.concentrations):
+            raise ValueError(f"gas species {g!r} is supplied from the gas: leave it out of initial and feed")
+        return self
 
     @property
     def mode(self) -> Literal["batch", "semibatch"]:
@@ -213,6 +257,9 @@ class Impeller(_Model):
     C_h: float | None = Field(default=None, gt=0, description="Override heat-transfer constant")
     Nc: float | None = Field(
         default=None, gt=0, description="Override circulation number: circulating flow = Nc·N·D³"
+    )
+    S_js: float | None = Field(
+        default=None, gt=0, description="Zwietering constant S for this impeller and geometry (needed for solids, F7)"
     )
 
 
@@ -318,6 +365,14 @@ class Criteria(_Model):
     selectivity_drop_warn: float = Field(default=0.01, ge=0)
     selectivity_drop_fail: float = Field(default=0.03, gt=0)
     controller_gain: float = Field(default=5.0, gt=0)
+    # F6: peak gas demand over the largest transfer rate kLa·C_sat. For a reaction first order in the
+    # dissolved gas, the rate falls to 1/(1 + ratio) of its saturated value (project defaults).
+    gas_ratio_warn: float = Field(default=0.1, gt=0)
+    gas_ratio_fail: float = Field(default=0.5, gt=0)
+    # F7: agitator speed over the just-suspended speed; below 1 solids settle (Zwietering's definition)
+    suspension_ratio_warn: float = Field(default=1.2, ge=1)  # project default
+    # F9: heat-up time over the acceptable time (warning level, project default)
+    heat_up_warn: float = Field(default=0.8, gt=0, le=1)
 
 
 def _factor(gsd: float) -> Uncertain:
@@ -333,6 +388,10 @@ class UncertaintySettings(_Model):
       * heat transfer: published jacket constants differ up to ~3x  -> gsd 1.35 (95 %: x/÷ 1.8)
       * power number: turbulent values 5.0-5.5 for a Rushton turbine -> gsd 1.08 (95 %: x/÷ 1.16)
       * blend time: Grenville fit reported within ~10 %            -> gsd 1.10 (95 %: x/÷ 1.2)
+      * engulfment rate (F5): the local dissipation at the feed is known to about a factor 2
+        (Verschuren 2001 flow maps), and E goes as its square root     -> gsd 1.20 (95 %: x/÷ 1.43)
+      * circulating flow (F4, F5): circulation ratio 2-4 around 3, one source -> gsd 1.20
+    The last two apply only to studies where F4/F5 run (a fast, competing semibatch feed).
     """
 
     samples: int = Field(default=200, ge=10, le=5000)
@@ -341,6 +400,8 @@ class UncertaintySettings(_Model):
     heat_transfer_factor: _uncertain("dimensionless") = _factor(1.35)
     power_number_factor: _uncertain("dimensionless") = _factor(1.08)
     blend_time_factor: _uncertain("dimensionless") = _factor(1.10)
+    engulfment_factor: _uncertain("dimensionless") = _factor(1.20)
+    circulation_factor: _uncertain("dimensionless") = _factor(1.20)
 
 
 class Study(_Model):
@@ -362,6 +423,12 @@ class Study(_Model):
         names = [v.name for v in self.plant.vessels]
         if len(set(names)) != len(names):
             raise ValueError("plant vessel names must be unique")
+        if self.recipe.solids is not None:
+            impellers = [("lab", self.lab.impeller), ("plant.vessel", self.plant_design.impeller)]
+            impellers += [(f"plant vessel {v.name}", v.impeller) for v in self.plant.vessels if v.impeller]
+            missing = [where for where, imp in impellers if imp.S_js is None]
+            if missing:
+                raise ValueError("recipe.solids needs the Zwietering constant impeller.S_js for: " + ", ".join(missing))
         return self
 
     @property

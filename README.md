@@ -6,8 +6,8 @@
 Ullage measures how much margin a process has left at every vessel size before
 something fails, and **at what scale** it first fails.
 
-> Status: **in development** (package 0.1.0.dev0; roadmap stages v0.1–v0.3 done, v0.4 under way).
-> Checked against two historical incidents and one set of mixing experiments (see [Validation cases](#validation-cases)), but not validated
+> Status: **in development** (version 0.3.0; roadmap stages v0.1–v0.3 done, v0.4 under way).
+> Checked against two historical incidents, one set of mixing experiments and one industrial scale-up prediction (see [Validation cases](#validation-cases)), but not validated
 > for real use. Do not use it for real safety decisions.
 
 ## What it checks
@@ -19,11 +19,15 @@ something fails, and **at what scale** it first fails.
 | F3 | Macromixing | Reaction half-life ≥ 8 × blend time |
 | F4 | Mesomixing (fast competing feeds) | Feed time ≥ 80 × circulation time |
 | F5 | Micromixing selectivity (fast competing feeds) | Feed-zone selectivity (engulfment model) vs. the lab |
+| F6 | Gas–liquid mass transfer (`recipe.gas`) | Peak gas uptake < 0.5 × kLa·C_sat (van't Riet) |
+| F7 | Solids suspension (`recipe.solids`) | Agitator speed ≥ just-suspended speed (Zwietering) |
 | F8 | Feed accumulation (semibatch) | Peak unreacted dosed reactant |
+| F9 | Heat-up time (`recipe.heat_up`) | Time to bring the charge to T_process ≤ the acceptable time |
 
 Every check runs from the lab vessel up to the largest plant vessel, with Monte Carlo uncertainty on
-the inputs and the correlations. Planned: gas–liquid mass transfer, solids suspension, heat-up time and
-an HTML report. See [docs/architecture.md](docs/architecture.md).
+the inputs and the correlations. F6, F7 and F9 run only when the recipe describes a gas reactant, solids or
+a heat-up step; their correlations are not yet checked against a validation case. See
+[docs/architecture.md](docs/architecture.md).
 
 ## Quick start
 
@@ -32,6 +36,10 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 .venv\Scripts\ullage run cases\example_semibatch\study.yaml --detail
 ```
+
+To keep a copy, add `--report screen.html`: one self-contained HTML file (no internet needed to open it)
+with the verdicts, a colour map of verdicts from lab to plant, the explanations, warnings, per-scale detail
+and, with `--mc`, the Monte Carlo results.
 
 ### Web interface
 
@@ -59,7 +67,8 @@ Use the toolbar at the top: **Study** (example or your own file), **Process**, *
 ```
 
 Samples every uncertain input (any value written as a distribution, plus model uncertainty on the
-heat-transfer, power-number and blend-time correlations) by Latin hypercube and repeats the screen for
+heat-transfer, power-number and blend-time correlations, and on the engulfment rate and circulating flow
+where F4/F5 run) by Latin hypercube and repeats the screen for
 each sample. Reports each critical scale as a median with a 5–95 % range, the probability of failure at
 each plant vessel, and which inputs drive each result (first-order sensitivity index $S_1$ and rank
 correlation). In the web interface, use the **Uncertainty** page. 100 samples take roughly 45 s on a
@@ -110,8 +119,14 @@ the central value).
 | T2 Laboratories, 2007 | Runaway after cooling failure; 4 deaths | With the published kinetic model (Willey et al. 2011; Fogler 2020, Ex. 13-6): flagged Stoessel class 5 from lab scale; reproduces the published no-cooling runaway time (3.64 h vs. ~3.6 h); lab-vs-plant cooling consistent with the CSB record | [cases/t2_mcmt/SOURCE.md](cases/t2_mcmt/SOURCE.md) |
 | Morton International, 1998 | Runaway after moving to larger kettles; 9 injured | Calibrated kinetics (no published model): flagged class 5 from lab scale using only measured calorimetry; the highest recoverable temperature falls from 120 °C (80-gal pilot) to 103 °C (2000-gal kettle), below the batch sheet's 108–110 °C hold, consistent with the batch history | [cases/morton_y96/SOURCE.md](cases/morton_y96/SOURCE.md) |
 | Verschuren (2001), third Bourne reaction | Mixing-sensitive selectivity measured in 6, 19 and 44 L Rushton vessels and a 6 L glass-lined vessel | F5 reproduces the measured loss of selectivity from 6 to 44 L at constant P/V (ethanol yield +0.05 measured; +0.05 and +0.08 predicted), which a uniform-mixing model misses; absolute ethanol yields RMS error 0.034, biased high (conservative) | [cases/verschuren_bourne3/SOURCE.md](cases/verschuren_bourne3/SOURCE.md) |
+| Pereira (2021, Hovione), acetic anhydride hydrolysis | DynoChem prediction of a 30 min feed into a 2500 L reactor with a 25 °C jacket (model, not plant data) | Peak accumulation 21.2 % vs 20 %; 27.8 °C vs 27.6 °C at the end of the feed; with the 2 h 13 min feed, 5.7 % vs the 5 % target | [cases/hovione_ac2o/SOURCE.md](cases/hovione_ac2o/SOURCE.md) |
 
 ## Project documents
 
 - [Literature review and novelty check](docs/literature-review.md)
 - [Software architecture and roadmap](docs/architecture.md)
+- [Changelog](CHANGELOG.md)
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

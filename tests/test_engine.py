@@ -135,3 +135,17 @@ def test_stoessel_margin_sign_follows_the_accepted_class(example_study):
     lab = scan.results["F2"][0]
     assert lab.quantities["class"] == 2 and lab.verdict == "FAIL" and lab.margin < 0
     assert scan.critical["F2"].status == "lab"
+
+
+def test_f1_with_coolant_at_process_temperature_reports_the_peak_release():
+    # Regression: with no cooling capacity at T_process, F1 reported "0 kW needs inf%".
+    from pathlib import Path
+
+    from ullage.schema import Study
+
+    study = Study.from_yaml(Path(__file__).resolve().parents[1] / "cases" / "hovione_ac2o" / "study.yaml")
+    scan = run_study(study)
+    r = scan.at("F1", 2.5)
+    assert r.verdict == "FAIL" and math.isinf(r.quantities["heat_ratio"])
+    assert r.quantities["q_peak_W"] > 10e3
+    assert "not below the process temperature" in r.explanation

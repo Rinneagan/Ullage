@@ -153,3 +153,40 @@ def test_open_data_time_to_runaway_matches_observed_order(t2_open):
     tmrs = [cp * R_GAS * T0**2 / (dH_mass * rx.k_ref.nominal * math.exp(-Ea / R_GAS * (1 / T0 - 1 / rx.T_ref)) * Ea) / 60
             for Ea in (25 * 4184, 30 * 4184)]
     assert 3 < min(tmrs) and max(tmrs) < 20
+
+
+# --------------------------------------------------------------------------- #
+# Acetic anhydride hydrolysis, 2500 L (industrial cross-check; see cases/hovione_ac2o/SOURCE.md)
+# --------------------------------------------------------------------------- #
+
+AC2O = Path(__file__).resolve().parents[1] / "cases" / "hovione_ac2o"
+
+
+@pytest.fixture(scope="module")
+def ac2o():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("ac2o_analyse", AC2O / "analyse.py")
+    an = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(an)
+    return an, Study.from_yaml(AC2O / "study.yaml")
+
+
+def test_ac2o_inputs_match_the_thesis(ac2o):
+    an, study = ac2o
+    rx = study.recipe.reactions[0]
+    k25 = math.exp(12.2) * math.exp(-55.2e3 / (8.314462618 * 298.15)) / 1000  # [P21 Table 2.1], m³/mol/s
+    assert rx.k_ref.nominal == pytest.approx(k25, rel=1e-3)
+    assert study.recipe.feed.volume_fraction * 2500 == pytest.approx(135.0, rel=1e-3)  # 4.5 L/min x 30 min
+    assert an._plant_context(study).UA(2.5) == pytest.approx(2918.8, rel=1e-3)  # [P21 p.19]
+
+
+def test_ac2o_matches_the_published_scale_up_prediction(ac2o):
+    an, study = ac2o
+    sim = an.run(study)
+    a = an.describe(sim)
+    assert a["X_ac_max"] == pytest.approx(0.20, abs=0.015)  # [P21]: 20 %
+    assert float(np.interp(1800.0, sim.t, sim.T)) - 273.15 == pytest.approx(27.6, abs=0.3)  # end of feed
+    assert a["t_complete_min"] == pytest.approx(46.0, abs=4.0)
+    b = an.describe(an.run(study, t_dose=133 * 60.0, T_jacket=296.15))
+    assert b["X_ac_max"] == pytest.approx(0.05, abs=0.01)  # [P21]: optimised to 5 %

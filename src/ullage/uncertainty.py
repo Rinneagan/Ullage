@@ -67,7 +67,12 @@ _FACTOR_LABELS = {
     "heat_transfer_factor": "heat-transfer correlation (C)",
     "power_number_factor": "power number (Np)",
     "blend_time_factor": "blend-time correlation",
+    "engulfment_factor": "engulfment rate (E)",
+    "circulation_factor": "circulating flow (Nc)",
 }
+
+
+_MIXING_FACTORS = ("engulfment_factor", "circulation_factor")
 
 
 def _label(study: Study, path: tuple) -> str:
@@ -89,6 +94,9 @@ def _label(study: Study, path: tuple) -> str:
 def uncertain_inputs(study: Study) -> list[UncertainInput]:
     """All inputs that carry a distribution, with readable, unique labels."""
     found = [(p, u) for p, u in _walk(study, ()) if u.dist != "fixed"]
+    if any(p[-1] in _MIXING_FACTORS for p, _ in found) and not Analysis(study).mixing_sensitive:
+        # These factors act only on F4/F5; sampling them elsewhere would add inputs that do nothing.
+        found = [(p, u) for p, u in found if not (p[0] == "uncertainty" and p[-1] in _MIXING_FACTORS)]
     labels = [_label(study, p) for p, _ in found]
     # Two inputs must never share a label (e.g. two reactions with the same name): the
     # sensitivity table would show rows that cannot be told apart. Fall back to the path.

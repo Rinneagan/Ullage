@@ -1,6 +1,6 @@
 """Engineering correlations for stirred tanks. Importing this package registers them all."""
 
-from ullage.correlations import blending, heat_transfer, mixing, power  # noqa: F401
+from ullage.correlations import blending, heat_transfer, mixing, multiphase, power  # noqa: F401
 from ullage.correlations.registry import (
     collect_warnings,
     registry,

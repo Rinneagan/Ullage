@@ -242,6 +242,11 @@ def simulate(
     n0 = np.zeros(ns)
     for s, c in recipe.initial.items():
         n0[model.index[s]] = c * V0
+    # A reactant supplied from a gas phase is held at saturation (the lab has no transfer limit; F6).
+    gas = recipe.gas
+    g_idx = model.index[gas.species] if gas is not None else None
+    if gas is not None:
+        n0[g_idx] = gas.C_sat * V0
     if feed:
         t_dose = feed.dosing_time.nominal
         Q_feed = V_final * f / t_dose
@@ -287,6 +292,8 @@ def simulate(
             dn = dn + F_feed
             dV = Q_feed
             Q_sens = p.rho * p.cp * Q_feed * (T_feed - T)
+        if g_idx is not None:
+            dn[g_idx] = gas.C_sat * dV  # concentration stays at saturation as the batch grows
         if mode == "isothermal":
             dT = 0.0
         else:

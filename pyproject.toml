@@ -4,10 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ullage"
-version = "0.1.0.dev0"
+version = "0.3.0"
 description = "Screen a lab-scale reaction recipe for scale-up failure modes across vessel sizes."
 readme = "README.md"
 requires-python = ">=3.11"
+license = { text = "MIT" }
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",

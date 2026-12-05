@@ -261,7 +261,8 @@ def batch_chart(ctx: ScaleContext) -> go.Figure:
 # Monte Carlo uncertainty
 # --------------------------------------------------------------------------- #
 
-MODE_COLORS = {"F1": FAIL, "F2": LINE3, "F3": LINE, "F4": LINE2, "F5": "#b3478f", "F8": WARN}
+MODE_COLORS = {"F1": FAIL, "F2": LINE3, "F3": LINE, "F4": LINE2, "F5": "#b3478f", "F6": "#1f9e9e",
+               "F7": "#8c6d3f", "F8": WARN, "F9": "#5a8f29"}
 
 
 def p_fail_chart(mc) -> go.Figure:

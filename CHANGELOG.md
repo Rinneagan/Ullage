@@ -1,0 +1,51 @@
+# Changelog
+
+Version numbers follow the roadmap stages in `docs/architecture.md`. Dates are commit dates.
+
+## 0.3.0 (2026-12-05)
+
+First tagged version. Roadmap stages v0.1–v0.3 are complete; v0.4 and v0.5 are under way.
+
+### Screening engine (roadmap v0.1)
+- YAML study schema with units and validation; geometrically similar vessel families; batch and
+  semibatch reactor model with a capacity-limited jacket; boiling cap for open vessels.
+- Failure checks F1 (heat removal), F2 (Stoessel criticality class), F3 (macromixing: reaction half-life
+  against blend time) and F8 (feed accumulation), with a critical scale per check.
+- Correlations with sources, validity ranges and verification status (`ullage correlations`,
+  `docs/correlations.md`, `docs/verification.md`).
+- Screening of actual plant vessels (`plant.vessels`) next to the similar family.
+
+### Feed-zone mixing (roadmap v0.2)
+- F4 (mesomixing: feed time against 80 circulation times) and F5 (micromixing: engulfment-model
+  selectivity in the feed zone against the lab).
+- `feed_point.path`: the dissipation along a fed element's path, in circulation times.
+
+### Uncertainty (roadmap v0.3)
+- Monte Carlo with Latin-hypercube sampling over every input with a distribution and over model factors
+  on the heat-transfer, power-number and blend-time correlations; P(fail) per vessel size, critical-scale
+  ranges and first-order sensitivity indices.
+- Model factors on the engulfment rate and the circulating flow, sampled only for studies where F4/F5 run.
+
+### Further checks (roadmap v0.5, first version)
+- F6 gas–liquid mass transfer (`recipe.gas`; van't Riet kLa), F7 solids suspension (`recipe.solids`;
+  Zwietering N_js with a user-supplied S), F9 heat-up time (`recipe.heat_up`). Not yet validated.
+
+### Validation cases
+- `cases/t2_mcmt`: T2 Laboratories runaway (2007), published kinetics.
+- `cases/morton_y96`: Morton Yellow 96 runaway (1998), calibrated kinetics.
+- `cases/verschuren_bourne3`: third Bourne reaction in 6–44 L vessels (Verschuren 2001).
+- `cases/hovione_ac2o`: acetic anhydride hydrolysis against an industrial 2500 L scale-up prediction
+  (Pereira 2021).
+
+### Interfaces
+- Command line: `ullage run` (with `--detail`, `--mc`, `--report out.html`), `ullage correlations`, `ullage web`.
+- Self-contained HTML report of a screen (`--report`), with a verdict map and the Monte Carlo results.
+- Streamlit web app: overview, animated reactor simulator, scale-up charts, thermal safety,
+  uncertainty, data and sources.
+
+### Fixes worth knowing when comparing with older output
+- F2 margin is the headroom of MTSR below T_D24; class 3 is a WARN, not a failure at lab scale.
+- Boiling is flagged only above 10⁻⁶ of the peak heat flow (no round-off "boiling" at reflux).
+- F3 uses the feed reaction time when the fed reagent never builds up.
+- F1 with the coolant at the process temperature now reports the peak heat release (it reported 0 kW).
+- F5 advice no longer recommends constant P/V, which does not hold micromixing on scale-up.

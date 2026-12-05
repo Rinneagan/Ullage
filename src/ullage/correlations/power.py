@@ -23,7 +23,7 @@ KP_LAMINAR = {  # laminar Np = Kp / Re
     "rushton": 70.0,  # verified: C&R Vol 6 Fig. 10.59 (Np ~ 70 at Re = 1, chart reading)
     "pitched_blade": 43.2,  # cross-checked: AIChE CEP 2018 and checalc
     "hydrofoil": 27.4,  # cross-checked: AIChE CEP 2018 and checalc
-    "retreat_curve": 50.0,  # TODO-verify: checalc only; matters only below Re ~70, which no case reaches
+    "retreat_curve": 50.0,  # cross-checked (rough): checalc; Pfaudler curve in Verschuren (2001) ch. 6 Fig. 3
 }
 
 
@@ -39,6 +39,7 @@ def reynolds(rho: float, N: float, D: float, mu: float) -> float:
         "Nagata (1975) for laminar Kp"
     ),
     valid={"Re": (1.0e4, None)},
+    status="cross-checked",
     notes="Turbulent Np constant; laminar Np = Kp/Re; transitional region approximated by max of the two.",
 )
 def power_number(Re: float, impeller: str, Np_override: float | None = None) -> float:
