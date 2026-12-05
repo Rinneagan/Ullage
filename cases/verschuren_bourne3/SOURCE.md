@@ -157,11 +157,17 @@ with the heat-transfer, power-number and blend-time factors:
 | F5 | 14.3 L [12 L – none] | 91 % / 91 % / 91 % | engulfment factor 0.34, circulation factor 0.07 |
 | F4 | 842 L [218 L – 3.12 m³] | 0 % / 58 % / 100 % | circulation factor 0.96 |
 
-F5 fails just above the lab in most samples; in 9 % it never falls 3 points below the lab. The engulfment
-factor explains about a third of the spread and its rank correlation is near zero (+0.07): along the Rushton
+F5 fails just above the lab in most samples; in 9 % it never falls 3 points below the lab. Along the Rushton
 feed path selectivity is not monotonic in the engulfment rate, because a faster rate also moves engulfment into
 the low-dissipation bulk region (at the lab, selectivity 0.871, 0.847, 0.807 and 0.951 at factors 0.5, 1, 1.5
 and 16). F4's critical scale is set almost entirely by the circulating flow, as expected from t_c ∝ 1/N_c.
+
+**500-sample rerun (2026-12-05)**, `paper/scripts/rq3_monte_carlo.py` (seed 1, 35 min): F5 14.4 L [12.3 L –
+none], P(fail) 90 / 91 / 91 %; F4 841 L [218 L – 3.22 m³], P(fail) 0 / 58 / 100 %, circulation factor
+S1 = 0.98. The percentiles and probabilities agree with the 100-sample run, but **the F5 drivers do not**: at 500
+samples the circulation factor (S1 = 0.19, ρ = +0.27) and the engulfment factor (S1 = 0.18, ρ = −0.02) are level.
+The 100-sample ranking above is not stable and should not be quoted; the paper uses the 500-sample values
+(`paper/results/rq3_summary.json`).
 
 ### What the comparison supports
 

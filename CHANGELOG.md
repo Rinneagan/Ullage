@@ -2,6 +2,13 @@
 
 Version numbers follow the roadmap stages in `docs/architecture.md`. Dates are commit dates.
 
+## Unreleased
+
+### Paper
+- `paper/scripts/`: Monte Carlo runs for RQ3 (500 samples per case, saved to `paper/results/`), a bootstrap
+  summary of their stability, the sensitivity of the critical scales to the project-default limits, and the
+  paper figures (`pip install -e .[paper]` for matplotlib). Library code unchanged.
+
 ## 0.3.0 (2026-12-05)
 
 First tagged version. Roadmap stages v0.1–v0.3 are complete; v0.4 and v0.5 are under way.

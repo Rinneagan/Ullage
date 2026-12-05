@@ -215,22 +215,44 @@ predicting them. And the flow maps are specific to a Rushton turbine at D = T/3.
 
 ### 3.3 Uncertainty (RQ3)
 
-**[check: rerun with the final sample count; 100 samples so far.]** For the Bourne scenario (6.3 L lab at
-4 Hz, constant P/V to 10 m³, 10 min feed), the F5 critical scale is 14.3 L (median; 5–95 %: 12 L to never)
-and P(F5 fail) is 91 % at every plant size from 44 L to 10 m³. The engulfment factor explains about a third of
-the spread (S₁ = 0.34) but its rank correlation is near zero (+0.07): along the feed path, selectivity is not
-monotonic in the engulfment rate, because a faster rate also moves engulfment into the low-dissipation bulk.
-The F4 critical scale, 842 L [218 L – 3.12 m³], is set by the circulating flow (S₁ = 0.96). Heat removal fails
-at 10 m³ in 21 % of samples, driven by the jacket constant (S₁ = 0.93).
+Each case was run with 500 Latin-hypercube samples, seed 1 (`paper/scripts/rq3_monte_carlo.py`; 2.5 to 35 min
+per case on four worker processes). No sample failed numerically. To check that 500 is enough, each percentile
+and probability below was bootstrapped (2000 resamples; `rq3_summary.py`): the 95 % intervals are given in
+Table 7. Figure 3 shows P(fail) against volume.
 
-For Morton, P(F1 fail at 90 °C) rises from 4 % (80-gal pilot) to 22 % (425 gal), 27 % (1000-gal kettle) and
-32 % (K-7), driven by the calibrated rate constant (S₁ = 0.87). The observed excursion frequencies (0/6, 5/25,
-3/6 batches) have the same order, but they express batch-to-batch operation, not parameter uncertainty, so
-the comparison is qualitative. For T2 with published kinetics the class-5 verdict has no spread, because
-it does not depend on any sampled input.
+**Table 7. Monte Carlo results, 500 samples. Brackets: bootstrap 95 % interval of the estimate.**
+
+| Case, check | Critical scale: median [5–95 %] | P(fail) | Main driver (S₁, ρ) |
+|---|---|---|---|
+| Bourne, F5 | 14.4 L [12.3 L – never] (median 14.1–15.1 L) | 90 % at 43.8 L (87–93 %); 91 % at 1 and 10 m³ | circulating flow 0.19 (+0.27); engulfment rate 0.18 (−0.02) |
+| Bourne, F4 | 841 L [218 L – 3.22 m³] (median 766–923 L; 5 %: 187–253 L; 95 %: 2.78–3.78 m³) | 0 % at 43.8 L; 58 % at 1 m³ (54–63 %); 100 % at 10 m³ | circulating flow 0.98 (+1.00) |
+| Bourne, F1 | never in 79 % of samples; 5 %: 7.84 m³ | 21 % at 10 m³ (17–24 %) | jacket constant 0.97 (+1.00) |
+| Morton, F1 at 90 °C | never in 65 %; 5 %: 280 L (188–364 L) | 80 gal 5.8 % (3.8–8.0); 425 gal 23 % (20–27); 1000-gal kettle 27 % (23–31); K-7 35 % (31–39) | rate constant k_ref 0.78 (−0.98) |
+| T2 published, F1 | 876 L in every sample | 0 % at 100 L; 100 % at 1 and 4 m³ | none (no spread) |
+| T2 open data, F1 | never in 98 % | 0 % at 100 L and 1 m³; 1.6 % at 6.5 m³ | assumed rate constant 0.89 (−0.98) |
+
+For the Bourne scenario (6.3 L lab at 4 Hz, constant P/V to 10 m³, 10 min feed), F5 fails just above the lab
+in nine samples out of ten and never in the rest. The two mixing factors together explain only about a third
+of the variance of the F5 critical scale (S₁ 0.19 and 0.18), and the engulfment factor has almost no rank
+correlation with it (−0.02): along the feed path, selectivity is not monotonic in the engulfment rate,
+because a faster rate also moves engulfment into the low-dissipation bulk (at the lab, selectivity 0.871,
+0.847, 0.807 and 0.951 at factors 0.5, 1, 1.5 and 16). The earlier 100-sample run had put the engulfment
+factor first (S₁ 0.34) and the circulating flow at 0.07; at 500 samples the two are level, so the ranking of
+these two drivers should not be read from a small run. The F4 critical scale is set almost entirely by the
+circulating flow, as expected from t_c ∝ 1/N_c, and heat removal fails at 10 m³ in about one sample in five,
+set by the jacket constant.
+
+For Morton, P(F1 fail at 90 °C) rises with each historical scale step, from 6 % in the 80-gal pilot to 35 % in
+K-7, driven by the calibrated rate constant. The observed excursion frequencies (0/6, 5/25, 3/6 batches)
+have the same order, but they express batch-to-batch operation, not parameter uncertainty, so the comparison
+is qualitative. For T2 with published kinetics neither the class-5 verdict nor the F1 critical scale has any
+spread: the plant UA is the published value, so the sampled correlation factors do not enter. (The sampled
+critical scale, 876 L, is interpolated on the coarser Monte Carlo grid; the deterministic screen refines
+it to 881 L.)
 
 Across cases, the dominant uncertainty is the one the verification log predicted: the jacket heat-transfer
-constant for heat removal, and for feed-zone mixing the local dissipation and circulation at the feed.
+constant for heat removal, the rate constant where the kinetics are calibrated or assumed, and for feed-zone
+mixing the circulation and dissipation at the feed.
 
 ### 3.4 Industrial cross-check (RQ4, partial)
 
@@ -255,13 +277,64 @@ three times the jacket's removal (8 kW); the source states the peak at the end o
 (c_p, feed temperature, UA law, fixed water concentration) move the peak by at most 0.2 K. This is a
 comparison of two models with the same kinetics, not a validation against plant data.
 
+### 3.5 Sensitivity to the project-default limits
+
+Several limits are screening choices, not literature values (Table 6). None of them changes a simulation; each
+is a threshold on a quantity the screen computes at every size, so each case was scanned once and the scale at
+which the quantity crosses each threshold was interpolated in log V (`paper/scripts/defaults_sensitivity.py`;
+at the default limits this reproduces the engine's critical scales: 843 L, 13.2 L, and 877 L against 881 L
+for T2 F1).
+
+**Table 6. Critical (FAIL) or first-warning scale against each project-default limit.**
+
+| Limit (default) | Case | Values tried → scale |
+|---|---|---|
+| F4: circulation times required (80) | Bourne | 50 → 6.99 m³; 60 → 3.08 m³; 70 → 1.54 m³; **80 → 843 L** |
+| F4 warning: 2 × the factor (160) | Bourne | 100 → 309 L; 120 → 136 L; 140 → 68 L; **160 → 37 L** |
+| F5 fail: fall in selectivity (3 points) | Bourne | 2 → 10.3 L; **3 → 13.2 L**; 4 → 17.0 L; 5 → 21.7 L |
+| F5 warning (1 point) | Bourne | 0.5 → 7.1 L; **1 → 8.0 L**; 1.5 → 9.1 L; 2 → 10.3 L |
+| F1 warning: heat ratio (0.8) | T2 | 0.6 → 190 L; 0.7 → 301 L; **0.8 → 449 L**; 0.9 → 640 L (FAIL at 1.0: 881 L) |
+| F1 warning: heat ratio (0.8) | Morton, 90 °C | 0.6 → 1.78 m³; 0.7 → 2.78 m³; **0.8, 0.9 → none** (peak ratio 0.75 at 3.3 m³) |
+| F8 accumulation: warn 25 %, fail 50 % | Acetic anhydride | peak 24.4 % (lab) to 21.2 % (2.5 m³): warns at every size for a 20 % limit, at none for 25 %; never fails for 40–60 % |
+
+The F4 critical scale is the most sensitive result in the paper. At constant P/V the circulation time grows as
+V^(2/9), so the critical scale goes as the factor^(−9/2): moving from the conservative end of Verschuren's
+50–80 range to the other end moves it 8.3-fold, from 843 L to 6.99 m³. This adds to the reasons (section 2.7)
+for treating the F4 critical scale as an illustration. The F5 verdict is robust: any fail limit from 2 to 5
+points puts the critical scale between 10 and 22 L, below the first plant size, because the feed-zone
+selectivity falls 9.7 points below the lab by 140 L and levels off there (9.8 at 10 m³). The F1 warning level sets how early a warning
+comes, not whether F1 fails; at the default 0.8 the T2 warning appears at half the failing volume (449 against
+881 L). The T_D24 warning margin (10 K) changes no result here: in T2 and Morton the MTSR is above T_D24
+from the lab, and the other two cases have more than 170 K of headroom.
+
+---
+
+## Figures
+
+Generated by `paper/scripts/figures.py` from the cases and the saved Monte Carlo samples (`paper/results/`);
+PNG and PDF in `paper/figures/`.
+
+- **Figure 1** (`fig1_limit_use`). Share of the fail limit used against working volume for each case
+  (deterministic screen): heat ratio for F1, 80 t_c / t_feed for F4, fall in selectivity / 3 points for F5,
+  peak accumulation / 50 % for F8. The first point of each curve is the lab vessel with its own geometry and
+  jacket, hence the kink. Dotted lines mark the critical scales. The acetic anhydride F1 curve is omitted: the
+  jacket is at the process temperature, so above the lab the ratio is infinite at every size.
+- **Figure 2** (`fig2_bourne_selectivity`). (a) Predicted against measured ethanol yield for the 16 Rushton
+  experiments, with the feed path and with the mean dissipation. (b) The two constant-P/V pairs of Table 4.
+- **Figure 3** (`fig3_p_fail`). P(fail) against working volume from the Monte Carlo (500 samples per case);
+  squares are the actual Morton kettles.
+- **Figure 4** (`fig4_defaults`). Critical or first-warning scale against the project-default limit
+  (Table 6); the circled point is the default.
+
 ---
 
 ## Code availability
 
-The results in this draft were produced with Ullage 0.3.0 (MIT licence), archived on Zenodo at
-https://doi.org/10.5281/zenodo.24864932; source at https://github.com/Rinneagan/Ullage (tag `v0.3.0`). If
-the scripts are rerun on a later version before submission, cite that version's DOI instead.
+The results in this draft were produced with the Ullage 0.3.0 library (MIT licence), archived on Zenodo at
+https://doi.org/10.5281/zenodo.24864932; source at https://github.com/Rinneagan/Ullage (tag `v0.3.0`). The
+scripts that produce the Monte Carlo runs, Table 6 and the figures are in `paper/scripts/`, with their saved
+outputs in `paper/results/`; they were added after that tag (see open items). If the scripts are rerun on a
+later version before submission, cite that version's DOI instead.
 
 ---
 
@@ -269,13 +342,10 @@ the scripts are rerun on a later version before submission, cite that version's 
 
 - **RQ4.** Obtain the *OPR&D* papers (Hovione impurity, AbbVie hot spots, GSK solids) through a library and
   decide which can be modelled; GSK needs F7 (solids), which now exists in a first, unvalidated version.
-- **Monte Carlo sample size.** Rerun the RQ3 results with enough samples for stable 5–95 % ranges (e.g. 500)
-  and report the run time.
-- **Project defaults.** Show the sensitivity of each critical scale to the F4 factor (50–80), the F5 limits and
-  the heat-ratio warning level.
 - **Bourne bias.** The +0.025 bias and the 7 % gap to Verschuren's own E-model remain unexplained after
   checking kinetics, element volume, bulk update and feed path against the thesis (SOURCE.md, Pfaudler
   paragraph). Say so in the paper; the gap is in the conservative direction.
 - **RQ1 rests on one data set.** No second open data set was found; Fournier et al. (1996) and Dell'Ava &
   Bourne (1987) need library access (docs/architecture.md, v0.4 notes).
-- **Figures.** Margin against volume for each case; P(fail) curves; Table 4 as a chart.
+- **Release for submission.** The paper scripts (`paper/scripts/`) were added after the v0.3.0 tag; the library
+  code they run is unchanged since that tag. Tag a release that contains them and cite its DOI.

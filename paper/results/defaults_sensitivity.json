@@ -1,0 +1,272 @@
+{
+ "verschuren_bourne3": {
+  "lab_V": 0.006283000000000002,
+  "V_max": 10.0,
+  "engine_critical": {
+   "F1": "inf",
+   "F2": "inf",
+   "F3": 0.0,
+   "F4": 0.84250366837887,
+   "F5": 0.013235333381541106,
+   "F8": "inf"
+  },
+  "sweeps": [
+   {
+    "mode": "F4",
+    "quantity": "feed_over_circulation",
+    "direction": "below",
+    "default": 80,
+    "label": "F4 factor (circulation times)",
+    "rows": [
+     {
+      "threshold": 50,
+      "V": 6.994309382282219
+     },
+     {
+      "threshold": 60,
+      "V": 3.0790368796342826
+     },
+     {
+      "threshold": 70,
+      "V": 1.5379156874082114
+     },
+     {
+      "threshold": 80,
+      "V": 0.8429473130224787
+     }
+    ]
+   },
+   {
+    "mode": "F4",
+    "quantity": "feed_over_circulation",
+    "direction": "below",
+    "default": 160,
+    "label": "F4 warning (2 x factor)",
+    "rows": [
+     {
+      "threshold": 100,
+      "V": 0.30936234962676445
+     },
+     {
+      "threshold": 120,
+      "V": 0.13589137313029884
+     },
+     {
+      "threshold": 140,
+      "V": 0.0680381851334898
+     },
+     {
+      "threshold": 160,
+      "V": 0.037297584558339744
+     }
+    ]
+   },
+   {
+    "mode": "F5",
+    "quantity": "drop",
+    "direction": "above",
+    "default": 0.03,
+    "label": "F5 fail limit (fall in selectivity)",
+    "rows": [
+     {
+      "threshold": 0.02,
+      "V": 0.010303820498020111
+     },
+     {
+      "threshold": 0.03,
+      "V": 0.013235333381541106
+     },
+     {
+      "threshold": 0.04,
+      "V": 0.016994595574269855
+     },
+     {
+      "threshold": 0.05,
+      "V": 0.021712467046572835
+     }
+    ]
+   },
+   {
+    "mode": "F5",
+    "quantity": "drop",
+    "direction": "above",
+    "default": 0.01,
+    "label": "F5 warning limit",
+    "rows": [
+     {
+      "threshold": 0.005,
+      "V": 0.00710665891232143
+     },
+     {
+      "threshold": 0.01,
+      "V": 0.008038293951309498
+     },
+     {
+      "threshold": 0.015,
+      "V": 0.009097955713002316
+     },
+     {
+      "threshold": 0.02,
+      "V": 0.010303820498020111
+     }
+    ]
+   }
+  ]
+ },
+ "t2_mcmt": {
+  "lab_V": 0.0010000000000000002,
+  "V_max": 4.0,
+  "engine_critical": {
+   "F1": 0.8810874364254517,
+   "F2": 0.0,
+   "F3": "inf"
+  },
+  "sweeps": [
+   {
+    "mode": "F1",
+    "quantity": "heat_ratio",
+    "direction": "above",
+    "default": 0.8,
+    "label": "F1 warning level (heat ratio)",
+    "rows": [
+     {
+      "threshold": 0.6,
+      "V": 0.18976241757365672
+     },
+     {
+      "threshold": 0.7,
+      "V": 0.3007445754542291
+     },
+     {
+      "threshold": 0.8,
+      "V": 0.449214369067642
+     },
+     {
+      "threshold": 0.9,
+      "V": 0.6397150281074379
+     }
+    ]
+   },
+   {
+    "mode": "F1",
+    "quantity": "heat_ratio",
+    "direction": "above",
+    "default": 1.0,
+    "label": "F1 fail level (physical)",
+    "rows": [
+     {
+      "threshold": 1.0,
+      "V": 0.8771652094123905
+     }
+    ]
+   }
+  ]
+ },
+ "morton_y96": {
+  "lab_V": 0.0020000000000000005,
+  "V_max": 3.3008790756479995,
+  "engine_critical": {
+   "F1": "inf",
+   "F2": 0.0,
+   "F3": "inf"
+  },
+  "sweeps": [
+   {
+    "mode": "F1",
+    "quantity": "heat_ratio",
+    "direction": "above",
+    "default": 0.8,
+    "label": "F1 warning level (heat ratio)",
+    "rows": [
+     {
+      "threshold": 0.6,
+      "V": 1.7805709794797928
+     },
+     {
+      "threshold": 0.7,
+      "V": 2.7752628036562443
+     },
+     {
+      "threshold": 0.8,
+      "V": "inf"
+     },
+     {
+      "threshold": 0.9,
+      "V": "inf"
+     }
+    ]
+   },
+   {
+    "mode": "F1",
+    "quantity": "heat_ratio",
+    "direction": "above",
+    "default": 1.0,
+    "label": "F1 fail level (physical)",
+    "rows": [
+     {
+      "threshold": 1.0,
+      "V": "inf"
+     }
+    ]
+   }
+  ]
+ },
+ "hovione_ac2o": {
+  "lab_V": 3.7000000000000005e-05,
+  "V_max": 2.5,
+  "engine_critical": {
+   "F1": 3.7e-05,
+   "F2": "inf",
+   "F3": "inf",
+   "F8": "inf"
+  },
+  "sweeps": [
+   {
+    "mode": "F8",
+    "quantity": "X_ac_max",
+    "direction": "above",
+    "default": 0.25,
+    "label": "F8 warning limit (accumulation)",
+    "rows": [
+     {
+      "threshold": 0.15,
+      "V": 0.0
+     },
+     {
+      "threshold": 0.2,
+      "V": 0.0
+     },
+     {
+      "threshold": 0.25,
+      "V": "inf"
+     },
+     {
+      "threshold": 0.3,
+      "V": "inf"
+     }
+    ]
+   },
+   {
+    "mode": "F8",
+    "quantity": "X_ac_max",
+    "direction": "above",
+    "default": 0.5,
+    "label": "F8 fail limit (accumulation)",
+    "rows": [
+     {
+      "threshold": 0.4,
+      "V": "inf"
+     },
+     {
+      "threshold": 0.5,
+      "V": "inf"
+     },
+     {
+      "threshold": 0.6,
+      "V": "inf"
+     }
+    ]
+   }
+  ]
+ }
+}
