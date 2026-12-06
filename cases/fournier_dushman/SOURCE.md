@@ -26,9 +26,9 @@ screen predict how micromixing selectivity changes with scale, within experiment
 
 | Key | Source | Used for |
 |---|---|---|
-| [F96] | M.-C. Fournier, L. Falk, J. Villermaux, "A new parallel competing reaction system for assessing micromixing efficiency — experimental approach", *Chem. Eng. Sci.* 51 (22) (1996) 5053–5064, doi:10.1016/S0009-2509(96)00270-9 (PII S0009-2509(96)00270-9 on the first page). Copyrighted; not in the repository. | Kinetics (Eqs. 7–9), definitions (Eqs. 13–18, 26), tanks (Table 6, Fig. 2), runs (Tables 4–5), local dissipation (p.5060, Table 7), measured X_S (Figs. 3, 4, 8–12) |
-| [F96b] | Fournier, Falk, Villermaux, "… determination of micromixing time by a simple mixing model", *Chem. Eng. Sci.* 51 (1996), the companion paper. | Not read. It fits Villermaux's incorporation model to these data; listed so the comparison here is not mistaken for theirs |
-| [B08] | J. R. Bourne, "Comments on the iodide/iodate method for characterising micromixing", *Chem. Eng. J.* 140 (2008) 638–641, doi:10.1016/j.cej.2008.01.031. | Not read. Cited only for the fact that the kinetics of this method have been disputed since; the citation was checked, its content was not |
+| [F96] | M.-C. Fournier, L. Falk, J. Villermaux, "A new parallel competing reaction system for assessing micromixing efficiency — experimental approach", *Chem. Eng. Sci.* 51 (22) (1996) 5053–5064, doi:10.1016/0009-2509(96)00270-9 (resolves at doi.org; the PII printed on the first page, S0009-2509(96)00270-9, does not). Copyrighted; not in the repository. | Kinetics (Eqs. 7–9), definitions (Eqs. 13–18, 26), tanks (Table 6, Fig. 2), runs (Tables 4–5), local dissipation (p.5060, Table 7), measured X_S (Figs. 3, 4, 8–12) |
+| [F96b] | M.-C. Fournier, L. Falk, J. Villermaux, "A new parallel competing reaction system for assessing micromixing efficiency — determination of micromixing time by a simple mixing model", *Chem. Eng. Sci.* 51 (23) (1996) 5187–5192, doi:10.1016/S0009-2509(96)00340-5 (pages from the volume 51 list of contents; DOI from [B18]'s reference list, checked at doi.org). | Not read. By its title it fits a micromixing time to these data with a simple mixing model; listed so the comparison here is not mistaken for theirs |
+| [B18] | C. Baqueiro, N. Ibaseta, P. Guichardon, L. Falk, "Influence of reagents choice (buffer, acid and inert salt) on triiodide production in the Villermaux–Dushman method applied to a stirred vessel", *Chem. Eng. Res. Des.* 136 (2018) 25–31, doi:10.1016/j.cherd.2018.04.017. Read as the accepted manuscript (HAL hal-01771934, open access); page numbers are the manuscript's. | Second dissociation of H₂SO₄, pKa 1.99, and the free-proton estimate (p.5, Eq. A5); measured effect of acid choice and of ionic strength on iodine production (pp.5–7); that the Dushman kinetics used with this method are disputed (p.10, citing Bourne 2008, Kölbl 2008, Kölbl et al. 2013) |
 
 ## Data in `study.yaml` and `analyse.py`
 
@@ -88,6 +88,10 @@ difference between two plots of the same experiments (Fig. 3, 35 s against Fig. 
 
 ### Inconsistencies in the source
 
+No erratum for [F96] or [F96b] was found: the corrigendum and the two errata in issue 23 of volume 51 concern
+other papers (Keil; Zerfa & Brooks; Joly-Vuillemin et al.). The volume contents also list one erratum in issue
+24 (p. 5363) whose subject could not be read from the contents page; it has not been checked.
+
 - **Run 1 is plotted twice with different values.** Fig. 8 (filled circles) lies 0.04–0.075 above Fig. 11
   (crosses) at the same speed. Fig. 11 agrees within 0.01 with the 35 s series of Fig. 3 at the same speeds, and
   with run 9 at equal ε̄ (below), so Fig. 11 is the more likely one. Both are kept and reported separately.
@@ -99,12 +103,15 @@ difference between two plots of the same experiments (Fig. 3, 35 s against Fig. 
 - **Feed-point position.** The text gives r/T = 0.091 for the vertical line through the three feed points [F96
   Eq. 27], which is inside the impeller radius (T/6); the sketch in Fig. 2 draws the line nearer the wall. Ullage
   needs only φ, which [F96] gives.
+- **The acid is not fully dissociated.** [F96] counts the feed as C_H⁺ = 2 × the sulphuric acid
+  concentration. The second proton (HSO₄⁻ ⇌ H⁺ + SO₄²⁻, pKa 1.99) is only partly free: about half the protons
+  in the 0.4–4 mol/L feeds and 59–71 % in the 0.02–0.08 mol/L feeds [B18 Eq. A5]. [B18] measured this directly:
+  0.5 mol/L H₂SO₄ gives less iodine than 1 mol/L HClO₄ (same total protons) and more than 0.5 mol/L HClO₄. The
+  case treats every proton as free; section 4 bounds the effect.
 - **The rate constant depends on the ionic strength of the reacting fluid**, which near the feed is not the bulk
-  value: concentrated acid (runs 1–4, 8, 9) raises it and lowers k; dilute acid in large volume (runs 5–7, 10)
-  lowers it and raises k. Ullage takes one k per reaction, so the case uses the bulk value; section 4 below tests
-  the alternative.
+  value. Ullage takes one k per reaction, so the case uses the bulk value; section 4 tests the alternative.
 
-## Results (`analyse.py`, about 4 min)
+## Results (`analyse.py`, about 11 min on 8 cores)
 
 Each measured point was run through Ullage as the lab vessel of a one-off study at the experiment's speed. No
 parameter was fitted.
@@ -142,16 +149,38 @@ wrong by up to a factor 4 in either direction (run 8: −0.07 measured, −0.26 
 
 N₂₀ = (D₁/D₂₀)^(2/3) N₁ gives equal N³D² and so ε̄ within 4 % (the charges, 0.88 and 16 L, are not exactly
 in proportion to T³). At constant P/V Ullage predicts no change with scale, and the measured change (Fig. 11
-data) is inside the 0.01 reading error: Fournier's conclusion that equal local dissipation gives equal segregation in both tanks [F96
-p.5060]. At equal tip speed the larger tank has less dissipation and more iodine; Ullage gives +0.034 to +0.037
-against +0.019 to +0.034 measured, the right sign and size, at most 0.017 too high. With the Fig. 8 values for run 1 the
-measured change has the opposite sign at both rules; Fig. 8 is the less likely reading (see above). In
-selectivity terms (Y_ST = 0.136) a change of 0.1 in X_S is 1.4 points of S, so the changes here are all below
-F5's 1-point warning limit.
+data) is inside the 0.01 reading error: Fournier's conclusion that equal local dissipation gives equal
+segregation in both tanks [F96 p.5060]. At equal tip speed the larger tank has less dissipation and more iodine;
+Ullage gives +0.034 to +0.037 against +0.019 to +0.034 measured, the right sign and size, at most 0.017 too
+high. With the Fig. 8 values for run 1 the measured change has the opposite sign at both rules; Fig. 8 is the
+less likely reading (see above). In selectivity terms (Y_ST = 0.136) a change of 0.1 in X_S is 1.4 points of
+S, so the changes here are all below F5's 1-point warning limit.
+
+**Dilute acid: run 7 (1 L) against run 10 (20 L), same chemistry (0.02 mol/L acid).** Here the scale effect is
+*not* reproduced. At equal ε̄ the 1 L tank gives far more iodine than the 20 L one; Ullage predicts the same in
+both (to 0.001):
+
+| 20 L speed (rev/s) | 1.32 | 1.99 | 2.75 | 3.96 | 5.64 |
+|---|---|---|---|---|---|
+| X_S measured, 20 L / 1 L | 0.037 / 0.157 | 0.015 / 0.104 | 0.005 / 0.072 | 0.004 / 0.046 | 0.004 / 0.037 |
+| Change 1 → 20 L, measured | −0.120 | −0.089 | −0.067 | −0.042 | −0.033 |
+| Ullage, 20 L / 1 L | 0.031 / 0.030 | 0.017 / 0.017 | 0.011 / 0.011 | 0.006 / 0.006 | 0.004 / 0.004 |
+
+Ullage matches the 20 L run (section 1: +0.001) and misses the 1 L run (−0.066), so the dilute-acid error of
+section 1 points to the 1 L tank rather than the chemistry. What differs between the two runs is the volume of acid fed
+relative to the charge [F96 Tables 4–6]: 2.27 % in run 7 against 0.23 % in run 10 (0.11 % in runs 1–4, 8 and 9;
+0.57 % and 1.14 % in runs 5 and 6). For a common feed time the 1 L tank therefore receives ten times more acid
+per unit volume per unit time, and five times more per circulation (at equal ε̄ its circulation time is about
+half that of the 20 L tank). *Post hoc hypothesis, not tested:* the large, dilute feeds in the
+1 L tank are mesomixing-limited (the feed plume is not dispersed before it reacts), which F4 does not see,
+because F4 compares only the feed time with the circulation time and the feed times of these runs are not
+stated. The critical feed times of [F96 Figs. 3, 4] were measured for unstated chemistry, which for Fig. 3
+matches the 1 mL feed of run 1 (above). The companion paper [F96b], unread, may address this.
 
 This complements the Bourne case: there the feed enters at the surface and spends part of a circulation in the
 low-dissipation bulk, so selectivity falls at constant P/V; here it enters in the impeller discharge, the feed
-zone has the same dissipation at both sizes, and nothing changes. Ullage gets both.
+zone has the same dissipation at both sizes, and nothing changes. Ullage gets both, for the small (0.1–0.2 %
+of the charge) feeds of the concentrated acid; not for the large dilute feed in the 1 L tank.
 
 **3. Critical feed time against F4.** F4 fails a feed time below 80 circulation times (t_c = V/(2.1 N D³)).
 
@@ -165,8 +194,8 @@ zone has the same dissipation at both sizes, and nothing changes. Ullage gets bo
 
 The measured feed-time effect is gone by 13–59 circulation times, below F4's 80. F4 never passes a feed time
 the data show to be too short; it is conservative by a factor of about 1.4 (20 L at 4.64 rev/s) to at least 6
-(1 L at 3.1 rev/s, where 35 s already equals 216 s and F4 asks for 212 s). The authors' critical feed times (between 8 and 35 s in 1 L, about 180 s in 20 L [F96 p.5059]) are
-consistent with this.
+(1 L at 3.1 rev/s, where 35 s already equals 216 s and F4 asks for 212 s). The authors' critical feed times
+(between 8 and 35 s in 1 L, about 180 s in 20 L [F96 p.5059]) are consistent with this.
 
 **4. Sensitivity to the assumed inputs** (predicted X_S):
 
@@ -182,42 +211,71 @@ consistent with this.
 | φ = 8.7 | 0.299 | 0.375 | 0.006 |
 | 16 element groups instead of 8 | 0.325 | 0.402 | 0.009 |
 | k at the reaction-zone ionic strength | 0.264 | 0.335 | 0.029 |
+| Bound H₂SO₄ proton never reaches the Dushman reaction | 0.155 | 0.194 | 0.001 |
 | Measured | 0.23 (Fig. 8), 0.16 (Fig. 11) | 0.211 | 0.062 |
 
-The local dissipation (φ over the range 1.7–8.7 in [F96] Table 7) moves X_S by at most 0.03 from the case value, and the numerics by
-0.001. The Dushman rate constant matters most: a factor 3 moves X_S by about 0.08. Changing k by one factor for
-all runs cannot fix the error, because its sign differs between the concentrated-acid and dilute-acid runs.
+The local dissipation (φ over the range 1.7–8.7 in [F96] Table 7) moves X_S by at most 0.03 from the case
+value, and the numerics by 0.001. The Dushman rate constant matters most: a factor 3 moves X_S by about 0.08.
+Changing k by one factor for all runs cannot fix the error, because its sign differs between the
+concentrated-acid and dilute-acid runs.
 
-*Reaction-zone ionic strength (post hoc check, not part of the case).* Evaluating k at the ionic strength of
-the feed/bulk mixture at the neutralisation point (a fraction C_B / (C_H + C_B) of acid, H₂SO₄ counted as fully
-dissociated, I = 1.5 C_H) lowers k by a factor 0.37–0.75 for the concentrated-acid runs and raises it by 1.1–3.4
-for the dilute-acid ones. Over all 68 points the mean error falls from +0.046 to +0.022 and the RMS from 0.114
-to 0.077; run 10, which fitted, moves to +0.028. This explains part of the pattern in the errors but was chosen
-after seeing them, and its definition of the reaction zone is one of several possible, so it is reported as an
-explanation, not as a validated model. The kinetics of this reaction have been disputed since [B08].
+Two candidate causes of the error were checked after seeing it. Neither is part of the case.
+
+*Sulphuric acid dissociation (bound).* The case feeds every proton as free, which is the upper bound for the
+iodine. The lower bound feeds only the protons free in the acid solution [B18 Eq. A5] and never releases the
+bound one; the iodine yield is then taken relative to all the protons, as [F96] does. Iodine falls by more
+than half (run 1 at 8 rev/s: 0.326 → 0.155), because the Dushman rate is second order in H⁺. The measured X_S
+lies between the two bounds (within ±0.01) for all 36 points of runs 1, 2, 4 and 9 and all 5 of run 10, for 2
+of 3 in run 3 and 2 of 6 in run 8, and for none of the 18 points of runs 5–7, which lie above both: 45 of 68
+in all. [B18] found the second proton partly but not fully available, which is what the bracket implies for
+runs 1, 2, 4 and 9. For the dilute-acid runs, too little iodine is predicted under either bound, and
+the cause is not known.
+
+*Reaction-zone ionic strength.* Evaluating k at the ionic strength of the feed/bulk mixture at the
+neutralisation point (a fraction C_B / (C_H + C_B) of acid, H₂SO₄ counted as fully dissociated, I = 1.5 C_H)
+lowers k by a factor 0.37–0.75 for the concentrated-acid runs and raises it by 1.1–3.4 for the dilute-acid
+ones. Over all 68 points the mean error falls from +0.046 to +0.022 and the RMS from 0.114 to 0.077; run 10,
+which fitted, moves to +0.028. Direct measurement does not support it: raising the ionic strength with an inert
+salt (NaClO₄, in the acid or in the charge) slightly *increased* the iodine produced [B18 pp.6–7], where this
+check assumes a fall. Counting H₂SO₄ as fully dissociated also overstates the acid's ionic strength. It is kept
+in `analyse.py` as a sensitivity only.
+
+The Dushman kinetics used with this method are themselves disputed [B18 p.10]; a factor 3 in k moves X_S by
+about 0.08.
 
 **5. Scenario in `study.yaml`** (run 1 in the 1 L tank at 8 rev/s, constant P/V to the 20 L tank and on to 1 and
 10 m³, 216 s feed): F5 passes at every size (feed-zone selectivity 95.6 % at every size, as measured between
-the two tanks); F4 critical scale 58.2 L (WARN at 16 L, 4.23 rev/s, where 216 s is 106 circulation times); F3 fails from the
-lab (an instantaneous reaction, by construction).
+the two tanks); F4 critical scale 58.2 L (WARN at 16 L, 4.23 rev/s, where 216 s is 106 circulation times); F3
+fails from the lab (an instantaneous reaction, by construction).
 
 ### What the comparison supports
 
-- **The scale effect, not the absolute value.** Ullage predicts the measured change between the 1 L and 20 L
-  tanks within reading error at constant P/V (none), and within 0.017 at equal tip speed (+0.034 to +0.037
-  against +0.019 to +0.034). Across runs the absolute X_S is off by up to 0.18 per run (RMS 0.114), in both
-  directions.
-  F5 compares the plant with the lab, so it depends on the first, but users should not read its absolute
-  selectivities as predictions for this chemistry.
+- **The scale effect for small feeds, not the absolute value.** For the concentrated acid (run 1 against
+  run 9, feed 0.11 % of the charge) Ullage predicts the measured change between the 1 L and 20 L tanks within
+  reading error at constant P/V (none), and within 0.017 at equal tip speed (+0.034 to +0.037 against +0.019
+  to +0.034). For the dilute acid (run 7 against run 10, feed 2.27 % and 0.23 % of the charge) it predicts no
+  change at constant P/V where −0.03 to −0.12 was measured. Across runs the absolute X_S is off by up to 0.18
+  per run (RMS 0.114), in both directions. F5 compares the plant with the lab, so it depends on the scale
+  effect, but users should not read its absolute selectivities as predictions for this chemistry.
 - **F4 is conservative here** by a factor of 1.4 to at least 6 in feed time.
 - **Feed position decides the scale effect.** With the feed in the impeller discharge there is none at constant
   P/V; with the feed at the surface (Bourne case) there is one. Ullage's `feed_point` reproduces both.
 
 ## Limitations
 
-- **One rate constant per reaction.** k depends on the ionic strength where the acid reacts, which differs from
-  the bulk and between runs. This is the most likely cause of the concentration-dependent bias.
-- **The method's kinetics are uncertain** [B08]; a factor 3 in k is 0.08 in X_S.
+- **Sulphuric acid treated as fully dissociated.** With the bound proton excluded instead, the two predictions
+  enclose every measurement of runs 1, 2, 4, 9 and 10 (45 of 68 points in all); [B18] found the second proton
+  partly available, so the truth lies between the two. Ullage has no equilibrium reactions, so it cannot model
+  the release of the second proton as the plume is diluted.
+- **One rate constant per reaction**, at the bulk ionic strength. The measured effect of ionic strength on the
+  iodine produced is slight [B18], so this is probably not the main error.
+- **The method's kinetics are disputed** [B18]; a factor 3 in k is 0.08 in X_S.
+- **Dilute-acid runs in the 1 L tank (5–7) unexplained.** Measured iodine is 0.07–0.10 above the prediction
+  and above both acid bounds. The same chemistry in the 20 L tank (run 10) is predicted, so Ullage misses a
+  scale effect at constant P/V of up to −0.12 in X_S between runs 7 and 10. These runs feed 0.6–2.3 % of the
+  charge as acid, 5–20 times more than the concentrated-acid runs and 2.5–10 times more than run 10.
+  Mesomixing of the larger feed is a hypothesis, not tested. F4 cannot flag it: it does not consider the feed
+  volume.
 - **Iodine–triiodide equilibrium and iodine loss not modelled.** X_S counts I₂ + I₃⁻, so the equilibrium does not
   change the measured quantity; Ullage also ignores any re-consumption of iodine in the bulk before analysis.
 - **Mesomixing not modelled.** The 8 s feeds (2.6–7.7 t_c) show it; F4 flags them instead of predicting them.

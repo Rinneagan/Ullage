@@ -302,8 +302,8 @@ def figure_fournier() -> None:
     spec.loader.exec_module(a)
     base = yaml.safe_load((ROOT / "cases" / "fournier_dushman" / "study.yaml").read_text(encoding="utf-8"))
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.0, 3.3), constrained_layout=True,
-                                   gridspec_kw={"width_ratios": [1, 1.1]})
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(7.2, 3.1), constrained_layout=True,
+                                        gridspec_kw={"width_ratios": [1, 1.05, 1.05]})
     # (a) every run, k at the bulk ionic strength. Colour: acid concentration; shape: tank.
     lim = (0.0, 1.0)
     ax1.fill_between(lim, [lim[0] - a.READING_ERROR, lim[1] - a.READING_ERROR],
@@ -313,34 +313,38 @@ def figure_fournier() -> None:
         tank, *_, C_H, _ = a.RUNS[run]
         color = COLOR["F1"] if C_H >= 0.4 else COLOR["F4"]
         marker = "o" if tank == "1 L" else "s"
-        ax1.scatter([x for _, x in pts], [a.predict(base, run, N) for N, _ in pts], s=16, color=color,
+        ax1.scatter([x for _, x in pts], [a.predict(base, run, N) for N, _ in pts], s=14, color=color,
                     marker=marker, edgecolors="white", linewidths=0.6, zorder=3)
     handles = [matplotlib.lines.Line2D([], [], ls="", color=c, marker=m, ms=4.5, mec="white", mew=0.6)
                for c, m in ((COLOR["F1"], "o"), (COLOR["F4"], "o"), (INK2, "s"))]
     ax1.legend(handles, ["Acid 0.4-4 mol/L", "Acid 0.02-0.08 mol/L", "20 L tank"],
-               loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=3, handletextpad=0.2, columnspacing=0.8)
+               loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=1, handletextpad=0.2)
     ax1.set(xlim=lim, ylim=lim, xlabel="Measured X_S", ylabel="Predicted X_S")
     ax1.set_aspect("equal")
-    ax1.set_title("(a) 10 runs, 68 points, 1 and 20 L", loc="left")
+    ax1.set_title("(a) 10 runs, 68 points", loc="left")
 
-    # (b) run 1 (1 L) and run 9 (20 L) against mean dissipation, measured and predicted
-    run1 = {f: pts for r, f, pts in a.DATA if r == "run 1"}
-    run9 = next(pts for r, f, pts in a.DATA if r == "run 9")
-    # The two predicted curves coincide where they overlap: the 20 L line is drawn wide, the 1 L one dashed on top.
-    for tank, run, color, style, lw in (("20 L", "run 9", COLOR["F1"], "-", 3.2), ("1 L", "run 1", COLOR["F5"], "--", 1.6)):
-        Ns = np.geomspace(2.5, 29, 7) if tank == "1 L" else np.geomspace(0.76, 4.1, 7)
-        ax2.plot([a.mean_eps(tank, N) for N in Ns], [a.predict(base, run, N) for N in Ns], style, color=color,
-                 lw=lw, label=f"Ullage, {tank}", zorder=2)
-    ax2.plot([a.mean_eps("1 L", N) for N, _ in run1["Fig. 11"]], [x for _, x in run1["Fig. 11"]], "o",
-             color=COLOR["F5"], ms=4.5, mec="white", mew=0.6, label="1 L, run 1 (Fig. 11)", zorder=3)
-    ax2.plot([a.mean_eps("1 L", N) for N, _ in run1["Fig. 8"]], [x for _, x in run1["Fig. 8"]], "o",
-             color=COLOR["F5"], ms=4.5, mfc="white", label="1 L, run 1 (Fig. 8)", zorder=3)
-    ax2.plot([a.mean_eps("20 L", N) for N, _ in run9], [x for _, x in run9], "s", color=COLOR["F1"], ms=4.5,
-             mec="white", mew=0.6, label="20 L, run 9 (Fig. 12)", zorder=3)
-    ax2.set_xscale("log")
-    ax2.set(xlabel="Mean dissipation ε̄ (W/kg)", ylabel="X_S", ylim=(0, 0.55))
-    ax2.legend(loc="upper right", ncol=1, handlelength=1.6)
-    ax2.set_title("(b) Same chemistry in both tanks", loc="left")
+    # (b), (c): the same chemistry in both tanks against mean dissipation, measured and predicted. The two
+    # predicted curves coincide where they overlap: the 20 L line is drawn wide, the 1 L one dashed on top.
+    def pair(ax, run1, run20, title, ymax):
+        series = {(r, f): pts for r, f, pts in a.DATA if r in (run1, run20)}
+        for tank, run, color, style, lw in (("20 L", run20, COLOR["F1"], "-", 3.2),
+                                            ("1 L", run1, COLOR["F5"], "--", 1.6)):
+            Nm = [N for (r, _), pts in series.items() if r == run for N, _ in pts]
+            Ns = np.geomspace(min(Nm), max(Nm), 7)
+            ax.plot([a.mean_eps(tank, N) for N in Ns], [a.predict(base, run, N) for N in Ns], style,
+                    color=color, lw=lw, label=f"Ullage, {tank}", zorder=2)
+        for (r, f), pts in series.items():
+            tank = a.RUNS[r][0]
+            kw = dict(color=COLOR["F1"], marker="s", mec="white", mew=0.6) if tank == "20 L" else                 dict(color=COLOR["F5"], marker="o", mec="white", mew=0.6) if f != "Fig. 8" else                 dict(color=COLOR["F5"], marker="o", mfc="white")
+            ax.plot([a.mean_eps(tank, N) for N, _ in pts], [x for _, x in pts], ls="", ms=4.5,
+                    label=f"{tank}, {r} ({f})", zorder=3, **kw)
+        ax.set_xscale("log")
+        ax.set(xlabel="Mean dissipation ε̄ (W/kg)", ylabel="X_S", ylim=(0, ymax))
+        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=1, handlelength=1.6)
+        ax.set_title(title, loc="left")
+
+    pair(ax2, "run 1", "run 9", "(b) Acid 4 mol/L, feed 0.1 %", 0.55)
+    pair(ax3, "run 7", "run 10", "(c) Acid 0.02 mol/L, feed 2.3 / 0.2 %", 0.18)
     save(fig, "fig3_fournier")
 
 

@@ -9,10 +9,23 @@ Version numbers follow the roadmap stages in `docs/architecture.md`. Dates are c
   1 and 20 L Rushton tanks (Fournier, Falk & Villermaux 1996), with values read from the paper's figures. Scale
   effect reproduced; absolute segregation index off by RMS 0.114; F4 conservative against the measured critical
   feed times. Regression tests in `tests/test_mixing.py`. Library code unchanged.
+- Fournier case: a bound for the incomplete dissociation of sulphuric acid (Baqueiro et al. 2018). The two
+  acid bounds enclose the measured segregation index for the concentrated-acid runs (45 of 68 points in all);
+  the dilute-acid runs lie above both. The reaction-zone ionic-strength check is kept as a sensitivity only,
+  since measurements show the opposite trend. Corrected the DOI of Fournier et al. (1996).
+- Fournier case: runs 7 (1 L) and 10 (20 L), the same dilute acid, show a scale effect at constant P/V of
+  −0.03 to −0.12 in X_S that Ullage does not predict; run 7 feeds 2.27 % of the charge as acid, run 10
+  0.23 %. The scale result now holds for small feeds only. `analyse.py` spreads its comparisons over a
+  process pool.
 
 ### Paper
 - Section 3.2: the Fournier case, Table 5 and Figure 3. Later tables and figures renumbered in order of first
   citation (Monte Carlo Table 6 and Figure 4, acetic anhydride Table 7, defaults Table 8 and Figure 5).
+- First drafts of the Abstract, Introduction, Discussion (Section 4), Conclusions and reference list;
+  unconfirmed reference details are marked [check]. `paper/author-tasks.md` lists what only the author can
+  supply (papers, decisions).
+- Figure 3 gains panel (c), the dilute-acid pair (runs 7 and 10), where the measured scale effect is not
+  predicted.
 - `paper/scripts/`: Monte Carlo runs for RQ3 (500 samples per case, saved to `paper/results/`), a bootstrap
   summary of their stability, the sensitivity of the critical scales to the project-default limits, and the
   paper figures (`pip install -e .[paper]` for matplotlib). Library code unchanged.

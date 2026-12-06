@@ -12,7 +12,7 @@ experiments.
 
 Prints:
   1. Predicted vs measured X_S for every run with stated concentrations (Figs. 8-12).
-  2. The 1 L -> 20 L comparison at equal mean dissipation (same chemistry, run 1 vs run 9).
+  2. The 1 L -> 20 L comparison (same chemistry: run 1 vs run 9; dilute acid, run 7 vs run 10).
   3. The critical feed times (Figs. 3, 4) against F4's limit of 80 circulation times.
   4. Sensitivity of the predictions to the assumed inputs.
   5. The scale-up scenario in study.yaml.
@@ -23,6 +23,7 @@ from __future__ import annotations
 import copy
 import math
 import sys
+from concurrent.futures import Executor, ProcessPoolExecutor
 from pathlib import Path
 
 import yaml
@@ -103,6 +104,18 @@ def zone_ionic_strength(run: str) -> float:
     return f * 1.5 * C_H + (1 - f) * ionic_strength(C_I, C_IO3, C_B)
 
 
+PKA_HSO4 = 1.99  # second dissociation of H2SO4, ideal solution [B18 p.5, quoting Skoog et al. 1996]
+
+
+def free_proton_fraction(C_H: float) -> float:
+    """Fraction of the acid's protons free in the feed solution: H2SO4 at C_H/2 mol/L, first proton fully
+    dissociated, HSO4- <-> H+ + SO4^2- at equilibrium [B18 Eq. A5]. Used for a bound in which the bound
+    proton never reaches the Dushman reaction (SOURCE.md)."""
+    c, Ka = C_H / 2, 10.0**-PKA_HSO4
+    x = (-(c + Ka) + math.sqrt((c + Ka) ** 2 + 4 * Ka * c)) / 2
+    return (c + x) / C_H
+
+
 def dushman_k(I: float) -> float:
     """Dushman rate constant in L^4/mol^4/s [F96 Eqs. 8-9]."""
     logk = 9.28 - 3.66 * math.sqrt(I) if I < 0.16 else 8.38 - 1.51 * math.sqrt(I) + 0.23 * I
@@ -115,14 +128,16 @@ def y_total_segregation(C_IO3: float, C_B: float) -> float:
 
 
 def study_for(base: dict, run: str, N: float, *, t_feed: float | None = None, phi: float = PHI[2],
-              k_factor: float = 1.0, k1: float | None = None, zone_I: bool = False) -> Study:
+              k_factor: float = 1.0, k1: float | None = None, zone_I: bool = False,
+              hso4: bool = False) -> Study:
     tank, C_I, C_IO3, C_B, C_H, V_acid = RUNS[run]
     V0, T, D, H = TANKS[tank]
     V = (V0 + V_acid / 1000) / 1000  # m³
     d = copy.deepcopy(base)
     r = d["recipe"]
     r["initial"] = {"H2BO3-": f"{C_B * 1000} mol/m3", "I-": f"{C_I * 1000} mol/m3", "IO3-": f"{C_IO3 * 1000} mol/m3"}
-    r["feed"]["concentrations"] = {"H+": f"{C_H * 1000} mol/m3"}
+    C_free = C_H * free_proton_fraction(C_H) if hso4 else C_H
+    r["feed"]["concentrations"] = {"H+": f"{C_free * 1000} mol/m3"}
     r["feed"]["volume_fraction"] = (V_acid / 1000) / (V0 + V_acid / 1000)
     r["feed"]["dosing_time"] = f"{t_feed if t_feed is not None else T_FEED[tank]} s"
     I = zone_ionic_strength(run) if zone_I else ionic_strength(C_I, C_IO3, C_B)
@@ -136,13 +151,15 @@ def study_for(base: dict, run: str, N: float, *, t_feed: float | None = None, ph
 
 
 def predict(base: dict, run: str, N: float, groups: int = 8, **kw) -> float:
-    """Segregation index X_S predicted by Ullage's feed-zone E-model."""
-    _, _, C_IO3, C_B, _, _ = RUNS[run]
+    """Segregation index X_S predicted by Ullage's feed-zone E-model. With hso4=True only the free protons are
+    fed; Y = 2 n_I2 / n_H+,total is then the free fraction times (1 - S)."""
+    _, _, C_IO3, C_B, C_H, _ = RUNS[run]
+    scale = free_proton_fraction(C_H) if kw.get("hso4") else 1.0
     a = Analysis(study_for(base, run, N, **kw))
     lab, recipe = a.lab, a.study.recipe
     S = feed_zone_selectivity(recipe, a.model, recipe.T_process, lab.V, lab.feed_E_path, lab.t_circulation,
                               groups).selectivity
-    return (1.0 - S) / y_total_segregation(C_IO3, C_B)
+    return scale * (1.0 - S) / y_total_segregation(C_IO3, C_B)
 
 
 def mean_eps(tank: str, N: float) -> float:
@@ -163,9 +180,16 @@ def rms(e: list[float]) -> float:
     return math.sqrt(sum(x * x for x in e) / len(e))
 
 
-def compare(base: dict, **kw) -> dict[str, list[tuple[float, float, float]]]:
-    """(N, measured, predicted) for every series in DATA."""
-    return {f"{run} ({fig})": [(N, X, predict(base, run, N, **kw)) for N, X in pts] for run, fig, pts in DATA}
+def _predict_job(job: tuple[dict, str, float, dict]) -> float:
+    base, run, N, kw = job
+    return predict(base, run, N, **kw)
+
+
+def compare(base: dict, pool: Executor | None = None, **kw) -> dict[str, list[tuple[float, float, float]]]:
+    """(N, measured, predicted) for every series in DATA; the points are spread over `pool` if given."""
+    jobs = [(base, run, N, kw) for run, _, pts in DATA for N, _ in pts]
+    preds = iter(pool.map(_predict_job, jobs) if pool else map(_predict_job, jobs))
+    return {f"{run} ({fig})": [(N, X, next(preds)) for N, X in pts] for run, fig, pts in DATA}
 
 
 def summary(res: dict[str, list[tuple[float, float, float]]], skip: str | None = None) -> tuple[int, float, float]:
@@ -180,6 +204,11 @@ def tc(tank: str, N: float) -> float:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
+    with ProcessPoolExecutor() as pool:
+        report(pool)
+
+
+def report(pool: Executor) -> None:
     base = yaml.safe_load((HERE / "study.yaml").read_text(encoding="utf-8"))
     I1 = ionic_strength(*RUNS["run 1"][1:4])
     assert abs(float(base["recipe"]["reactions"][1]["k_ref"].split()[0]) / dushman_k(I1) - 1) < 1e-3, \
@@ -188,7 +217,7 @@ def main() -> None:
 
     print("1. Predicted vs measured segregation index X_S, feed point <2> (phi = 4), k at the bulk ionic strength")
     print(f"   {'run':7s} {'tank':5s} {'figure':8s} {'I mol/L':>7s} {'Y_ST':>6s}  N rev/s: measured / predicted")
-    res = compare(base)
+    res = compare(base, pool)
     for run, fig, _ in DATA:
         tank, C_I, C_IO3, C_B, *_ = RUNS[run]
         pts = res[f"{run} ({fig})"]
@@ -227,6 +256,19 @@ def main() -> None:
                   f"{d(m8)} (Fig. 8); predicted {p20 - p1:+.3f} (20 L {p20:.3f}, 1 L {p1:.3f})")
     print(f"   Selectivity S = 1 - Y_ST X_S, Y_ST = {y_total_segregation(*RUNS['run 1'][2:4]):.3f}: "
           "a change of 0.1 in X_S is a change of 1.4 points in S")
+    print("   Dilute acid, same chemistry (run 7 in 1 L, run 10 in 20 L), equal mean dissipation:")
+    run7 = next(pts for run, fig, pts in DATA if run == "run 7")
+    run10 = next(pts for run, fig, pts in DATA if run == "run 10")
+    for N20, X20 in run10:
+        N1 = N20 / ratio
+        m7 = interp_logN(run7, N1)
+        if m7 is None:
+            continue
+        p1, p20 = predict(base, "run 7", N1), predict(base, "run 10", N20)
+        print(f"     20 L {N20:g} rev/s / 1 L {N1:.2f} rev/s: measured 20 L {X20:.3f}, 1 L {m7:.3f} ({X20 - m7:+.3f}); "
+              f"predicted 20 L {p20:.3f}, 1 L {p1:.3f} ({p20 - p1:+.3f})")
+    print("   Acid volume fed, % of the charge [F96 Tables 4-6]: " + "; ".join(
+        f"{r} {RUNS[r][5] / 10 / TANKS[RUNS[r][0]][0]:.2f}" for r in RUNS))
 
     print("\n3. Critical feed time against F4 (FAIL below 80, WARN below 160 circulation times; t_c = V / (2.1 N D^3))")
     print("   1 L (Fig. 3): X_S with an 8 s feed minus X_S with a 35 s feed at the same speed")
@@ -254,24 +296,37 @@ def main() -> None:
         ("phi = 8.7 ([F96] Table 7, unbaffled tank)", {"phi": 8.7}),
         ("16 element groups instead of 8", {"groups": 16}),
         ("k at the reaction-zone ionic strength", {"zone_I": True}),
+        ("H2SO4: bound proton never reaches Dushman", {"hso4": True}),
     ]
     print("   " + " " * 47 + "  ".join(f"{r} at {N:g}" for r, N in cases))
-    for label, kw in variants:
-        cells = []
+    jobs = []
+    for _, kw in variants:
         for run, N in cases:
             k = dict(kw)
             if k.get("t_feed") == "short":
                 k["t_feed"] = 35.0 if RUNS[run][0] == "1 L" else 180.0
-            cells.append(f"{predict(base, run, N, **k):12.3f}")
-        print(f"   {label:47s}" + "  ".join(cells))
+            jobs.append((base, run, N, k))
+    table = iter(pool.map(_predict_job, jobs))
+    for label, _ in variants:
+        print(f"   {label:47s}" + "  ".join(f"{next(table):12.3f}" for _ in cases))
     print("   Reaction-zone ionic strength (mol/L), bulk -> zone, and k ratio: " + "; ".join(
         f"{r} {ionic_strength(*RUNS[r][1:4]):.3f} -> {zone_ionic_strength(r):.3f} "
         f"(x{dushman_k(zone_ionic_strength(r)) / dushman_k(ionic_strength(*RUNS[r][1:4])):.2f})"
         for r in RUNS if r not in ("run 0",)))
-    resz = compare(base, zone_I=True)
+    resz = compare(base, pool, zone_I=True)
     n, me, r = summary(resz)
     print(f"   All points with k at the reaction-zone ionic strength: mean error {me:+.3f}, RMS {r:.3f}")
     print("      " + "; ".join(f"{k} {sum(p - x for _, x, p in v) / len(v):+.3f}" for k, v in resz.items()))
+    print("   Free protons in the feed (H2SO4, pKa2 = %.2f): " % PKA_HSO4 + "; ".join(
+        f"{r} {RUNS[r][4]:g} mol/L {free_proton_fraction(RUNS[r][4]):.2f}" for r in RUNS))
+    resh = compare(base, pool, hso4=True)
+    n, me, r = summary(resh)
+    print(f"   All points with the bound proton inert: mean error {me:+.3f}, RMS {r:.3f}")
+    print("      " + "; ".join(f"{k} {sum(p - x for _, x, p in v) / len(v):+.3f}" for k, v in resh.items()))
+    print("   Measured X_S between the two acid assumptions (bound proton inert <= measured <= all protons free):")
+    print("      " + "; ".join(
+        f"{k} {sum(min(p, q) - READING_ERROR <= x <= max(p, q) + READING_ERROR for (_, x, p), (_, _, q) in zip(v, resh[k]))}"
+        f"/{len(v)}" for k, v in res.items()))
 
     print("\n5. Scale-up scenario (study.yaml)")
     print(text_report(run_study(Study.model_validate(base))))

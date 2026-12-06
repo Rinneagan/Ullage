@@ -1,9 +1,87 @@
 # Ullage: screening a lab recipe for the vessel size at which each scale-up failure appears
 
-*Working draft of the Methods and Results sections, 2026-12-05. Numbers come from the scripts named in
-each paragraph and from `cases/*/SOURCE.md`; rerun those before submission. Introduction, Discussion and
-the reference list are not drafted yet. Items marked* **[check]** *need the author's decision or a primary
-source.*
+*Working draft, 2026-12-06. Methods and Results from 2026-12-05; Abstract, Introduction, Discussion,
+Conclusions and references first drafted 2026-12-06. Numbers come from the scripts named in each paragraph
+and from `cases/*/SOURCE.md`; rerun those before submission. Items marked* **[check]** *need the author's
+decision or a primary source. Author names, affiliation and declarations are placeholders.*
+
+**[Author name(s), affiliation, ORCID, corresponding e-mail]**
+
+---
+
+## Abstract
+
+A reaction that behaves well in a laboratory flask can fail on scale-up because heat removal, mixing and
+the margin to thermal runaway each change with vessel size, at different rates. These failures are usually
+analysed one mechanism at a time and often only after they have happened. We present Ullage, an open-source
+screen that takes a laboratory recipe and its kinetics, simulates it in a series of vessels from the lab to
+the largest plant size, and reports for each failure check (heat removal, Stoessel criticality, macro-, meso-
+and micromixing, feed accumulation) the smallest volume at which it fails, with uncertainty from Monte Carlo
+sampling. Five cases test it. For the T2 Laboratories (2007) and Morton (1998) runaways, both processes are
+Stoessel class 5 from lab-scale data, and the screen quantifies the loss of cooling margin at each historical
+scale step. For mixing-sensitive selectivity, an engulfment model along the feed path predicts the measured
+rise in side product from 6 to 44 L at constant power per volume (third Bourne reaction; +0.078 and +0.050
+against +0.050 measured), and the absence of a change from 1 to 20 L when the feed enters the impeller
+discharge (iodide–iodate reaction; within the ±0.01 reading error). Absolute selectivities are less reliable
+(RMS error 0.034 and 0.114 in the two data sets), and one scale effect, with a large dilute feed, is missed.
+The 80-circulation-time feed rule is conservative against measured feed-time effects by a factor of 1.4 to
+at least 6. Across cases the critical scale is most sensitive to the jacket heat-transfer constant, to
+calibrated or assumed rate constants, and to the circulation and dissipation at the feed. A comparison with
+an industrial DynoChem prediction agrees within one point of accumulation and 0.2 K. Code, cases and data
+are archived openly.
+
+**Keywords:** scale-up; stirred tank; thermal runaway; micromixing; selectivity; uncertainty; screening
+
+---
+
+## 1. Introduction
+
+A reaction run safely and selectively in a 1 L flask is not guaranteed to behave the same way in a 5 m³
+vessel. The chemistry does not change with size; the transport does. Under geometric similarity the
+jacketed area per unit volume falls as V^(−1/3), so the cooling available per kilogram of batch falls with
+every scale step. At constant power per volume the blend time rises as T^(2/3) (Section 2.2), so a reaction
+that was slow compared with mixing in the lab can become comparable with it in the plant, and a fast
+competing reaction fed into the vessel can lose selectivity. Several such quantities change at once, and no
+single scale-up rule keeps them all constant.
+
+The consequences are documented. In 2007 a runaway reaction in the 2450-gallon reactor of T2 Laboratories killed
+four people and injured 32; the process had been scaled up from a 1 L laboratory reactor, and the US Chemical
+Safety Board found that the company had not recognised its hazards and listed process design and scale-up among
+the key issues (CSB 2009). In 1998 a runaway at Morton International, Paterson, blew the manway off a
+2000-gallon kettle and injured nine workers; the process had moved from 80- and 425-gallon pilot vessels through
+1000-gallon kettles, with temperature excursions in a growing share of batches (CSB 2000). Failures of
+selectivity are less dramatic: in one case presented by Hovione, an impurity held at or below
+1.2 area % in the laboratory reached 30 area % in the first 30 kg batch and was explained afterwards with a
+kinetic model and a mixing analysis (AIChE 2020, paper 426g) **[check: authors of the abstract]**.
+
+Each mechanism has an established analysis. Regime analysis compares the characteristic times of reaction,
+mixing and transport to find the limiting step (Sweere et al. 1987). Rules of thumb set how much faster
+than the reaction the vessel must mix (*The Chemical Engineer*, "Rules of thumb: scale-up"). Stoessel's
+criticality classes rank the thermal risk of a process from four temperatures (Stoessel 2020). For a fast
+competing feed, the engulfment model of Bałdyga and Bourne (1989) predicts the product distribution from the
+local dissipation, and Verschuren (2001) followed a fed element along its path through a stirred tank. For
+exothermic semibatch reactors, boundary and temperature diagrams give a safe and productive scale-up
+procedure (Maestri et al. 2009) **[check: read Parts I and II in full]**. Commercial packages such as
+DynoChem and VisiMix implement many of these calculations for a process model built by a specialist.
+Timescale analysis has been combined with Monte Carlo sampling to compare bioreactor designs across scales
+(Brorens et al. 2025).
+
+What is missing, as far as we found, is a tool that applies these analyses together, automatically, to a
+recipe on the whole path from the laboratory to the plant, and reports where along that path each one first
+fails, with the uncertainty of the answer. The usual question is "does it work at the target scale?". A more
+useful one for planning is "at what volume does each failure mode appear, and how sure are we?". Our search
+for prior work used general web sources; a structured database search is still to be done **[check]**.
+
+Ullage answers that second question. It simulates the recipe in a series of vessels, applies six failure
+checks at each size, and reports the **critical scale** of each: the smallest volume at which the check
+fails. This paper describes the method and tests it on five cases against four research questions:
+
+- **RQ1.** Does the screen predict how the selectivity of a mixing-sensitive reaction changes with scale,
+  within experimental error?
+- **RQ2.** Would the combined thermal checks have flagged documented runaway processes before scale-up?
+- **RQ3.** How much does the uncertainty in correlations and kinetics move the critical scale, and which
+  input dominates?
+- **RQ4.** Does the screen reproduce failures reported in industrial scale-up case studies?
 
 ---
 
@@ -131,13 +209,13 @@ bias (B − 1)/(N − 1) subtracted (given-data estimator; Saltelli et al. 2008)
 
 ### 2.7 Verification of constants
 
-Every correlation carries its source, validity range and a status: *verified* (checked against a primary
-source by the author), *cross-checked* (two independent sources agree) or *TODO-verify*. The record is
+Every correlation carries its source, validity range and a status: *verified* (checked against a primary source
+by the author), *cross-checked* (two independent sources agree) or *TODO-verify*. The record is
 `docs/verification.md`; the correlation table (`docs/correlations.md`) is generated from the code. Outside a
 correlation's fitted range the result is flagged, not silently extrapolated. Before the results below were
 accepted, each was checked against the values still marked TODO-verify (dependency audit in
-`docs/verification.md`): the T2, Morton, Verschuren and Fournier (RQ1) and acetic anhydride results do not depend on them
-within the tested ranges; the F4 critical scale does, and is reported as an illustration only.
+`docs/verification.md`): the T2, Morton, Verschuren and Fournier (RQ1) and acetic anhydride results do not
+depend on them within the tested ranges; the F4 critical scale does, and is reported as an illustration only.
 
 ### 2.8 Validation cases
 
@@ -153,7 +231,7 @@ which is calibrated to one batch-sheet observation and is labelled as such.
 | T2 Laboratories, 2007 (RQ2) | Would the screen have flagged the process before scale-up? | Published kinetics and UA (Willey et al. 2011; Fogler 2020, Ex. 13-6); CSB report | Incident record; published no-cooling simulation |
 | Morton International, 1998 (RQ2) | Same, and does the cooling margin shrink at each scale step? | CSB calorimetry; rate constant calibrated | Batch history 80-gal pilot → 2000-gal kettle |
 | Third Bourne reaction (RQ1) | Does F5 predict the measured loss of selectivity on scale-up? | Verschuren (2001): 16 Rushton experiments at 6, 19 and 44 L; 5 in a 6 L glass-lined vessel | Measured ethanol yields (read from figures, ±0.005) |
-| Iodide–iodate reaction (RQ1, second data set) | Same, with a different reaction, laboratory and feed position; does F4's feed-time limit hold? | Fournier et al. (1996): 10 runs in geometrically similar 1 and 20 L Rushton tanks, feed in the impeller discharge; feed-time series | Measured segregation index X_S (read from figures, ±0.01) |
+| Iodide–iodate reaction (RQ1, second data set) | Same, with a different reaction, laboratory and feed position; does F4's feed-time limit hold? | Fournier et al. (1996a): 10 runs in geometrically similar 1 and 20 L Rushton tanks, feed in the impeller discharge; feed-time series | Measured segregation index X_S (read from figures, ±0.01) |
 | Acetic anhydride hydrolysis (RQ4 stand-in) | Does the reactor model agree with an industrial scale-up prediction? | Pereira (2021), Hovione: kinetics from calorimetry, 2500 L UA | DynoChem prediction (model, not plant data) |
 
 ---
@@ -214,7 +292,7 @@ Two limits apply. The E-model does not capture the feed-time effect measured at 
 circulation times (0.268 → 0.232 at 1.5 Hz; Ullage 0.237 and 0.236); F4 flags such conditions instead of
 predicting them. And the flow maps are specific to a Rushton turbine at D = T/3.
 
-**Second data set: iodide–iodate in 1 and 20 L tanks.** Fournier et al. (1996) fed sulphuric acid into a borate
+**Second data set: iodide–iodate in 1 and 20 L tanks.** Fournier et al. (1996a) fed sulphuric acid into a borate
 buffer holding iodide and iodate; acid that escapes the instantaneous neutralisation forms iodine by the
 Dushman reaction, and the segregation index X_S is the iodine yield relative to its value under total
 segregation. The two Rushton tanks are geometrically similar (0.88 and 16 L, length scale 2.6) and the feed
@@ -223,23 +301,37 @@ constant evaluated at each run's bulk ionic strength, and no fitted parameter (`
 
 The absolute values are poor (Figure 3a): over 68 points in 10 runs the RMS error in X_S is 0.114 and the mean
 error +0.046. The error depends on the acid: Ullage gives too much iodine for four of the six runs fed with
-0.4–4 mol/L acid (runs 1, 2, 4 and 9: +0.08 to +0.18 per run; runs 3 and 8 are near zero on average but fall
-too slowly or too fast with speed) and too little for the three fed with 0.02–0.08 mol/L acid in a larger
-volume in the 1 L tank (−0.07 to −0.10). The local dissipation (ε/ε̄ from 1.7 to 8.7, values Fournier et al.
-quote from the literature) moves X_S by at most 0.03 and cannot fix it; the Dushman rate constant moves it by 0.08 per factor 3, but a single factor cannot fix
-errors of both signs. A plausible cause is that the rate constant depends on the ionic strength where the acid
-reacts, which concentrated acid raises and dilute acid lowers. Evaluating it at the feed/bulk mixture at the
-neutralisation point halves the bias (+0.022) and lowers the RMS error to 0.077, but this check was chosen after
-seeing the errors and is not used in the results. The kinetics of this method have been disputed since (Bourne
-2008).
+0.4–4 mol/L acid (runs 1, 2, 4 and 9: +0.08 to +0.18 per run; runs 3 and 8 are near zero on average but fall too
+slowly or too fast with speed) and too little for the three fed with 0.02–0.08 mol/L acid in a larger volume in
+the 1 L tank (−0.07 to −0.10). The local dissipation (ε/ε̄ from 1.7 to 8.7, values Fournier et al. quote from
+the literature) moves X_S by at most 0.03 and cannot fix it; the Dushman rate constant moves it by 0.08 per
+factor 3, but a single factor cannot fix errors of both signs. Two causes were checked after seeing the errors.
+Sulphuric acid is not fully dissociated: the second proton (pKa 1.99) is only partly free, and Baqueiro et al.
+(2018) showed directly that it is partly but not fully available to the Dushman reaction. Ullage, like Fournier
+et al., counts every proton as free. Feeding only the protons free in the acid solution gives a lower bound; the
+measured X_S lies between the two bounds (within the 0.01 reading error) for all 36 points of runs 1, 2, 4 and 9
+(2–4 mol/L acid) and all 5 of run 10, and for 45 of 68 points in all. The three dilute-acid runs in the 1 L tank
+lie above both bounds. The second candidate, a rate constant evaluated at the ionic strength of the reaction
+zone rather than the bulk, lowers the RMS error to 0.077 but assumes that more ionic strength means less iodine,
+the opposite of what Baqueiro et al. measured with an inert salt; it is not used. The Dushman kinetics used with
+this method are also disputed (Baqueiro et al. 2018 and the work cited there).
 
-The scale effect is right (Figure 3b, Table 5). With the same chemistry in both tanks (runs 1 and 9), Ullage
-predicts no change between 1 and 20 L at equal mean dissipation, because the feed zone has the same dissipation
-at both sizes; measured, the change is −0.010 to +0.010, inside the reading error. At equal tip speed the
-20 L tank has less dissipation; Ullage predicts +0.034 to +0.037 against +0.019 to +0.034 measured. Fournier
-et al. plot run 1 twice; the second plot (Fig. 8 of the paper) lies 0.04–0.075 higher and would put the 1 L
-tank above the 20 L one. The first (Fig. 11) agrees within 0.01 with an independent 35 s feed series at the
-same speeds, and is used here; both are shown.
+For the concentrated acid the scale effect is right (Figure 3b, Table 5). With the same chemistry in both tanks
+(runs 1 and 9), Ullage predicts no change between 1 and 20 L at equal mean dissipation, because the feed zone
+has the same dissipation at both sizes; measured, the change is −0.010 to +0.010, inside the reading error. At
+equal tip speed the 20 L tank has less dissipation; Ullage predicts +0.034 to +0.037 against +0.019 to +0.034
+measured. Fournier et al. plot run 1 twice; the second plot (Fig. 8 of the paper) lies 0.04–0.075 higher and
+would put the 1 L tank above the 20 L one. The first (Fig. 11) agrees within 0.01 with an independent 35 s feed
+series at the same speeds, and is used here; both are shown.
+
+The scale effect is wrong for the dilute acid (Figure 3c). Runs 7 (1 L) and 10 (20 L) use the same 0.02 mol/L
+acid; at equal mean dissipation the 1 L tank gives 0.033 to 0.120 more X_S than the 20 L one (0.037–0.157
+against 0.004–0.037), where Ullage predicts no change. Ullage matches the 20 L run (mean error +0.001) and
+misses the 1 L one (−0.066), which points to the small tank rather than the chemistry as the source of the
+dilute-acid error above. The two runs differ in the volume of acid fed: 2.3 % of the charge in run 7 against
+0.23 % in run 10 (0.11 % in the concentrated-acid runs). A plausible cause, not tested, is mesomixing of the
+larger feed, which F4 cannot detect because it compares only the feed time with the circulation time. The scale
+result therefore holds for small feeds; for a feed that is a few per cent of the batch it is not validated.
 
 **Table 5. Change in X_S from 1 L (run 1) to 20 L (run 9), five 20 L speeds from 1.44 to 4.09 rev/s.**
 
@@ -251,10 +343,11 @@ same speeds, and is used here; both are shown.
 Together the two data sets show where the scale effect at constant P/V comes from. Fed at the surface (Bourne
 case), the element spends part of a circulation in the low-dissipation bulk, that time grows with the vessel,
 and selectivity falls; fed into the impeller discharge (iodide–iodate), it does not, and selectivity holds.
-Ullage reproduces both through `feed_point`. On absolute values the evidence is weaker: biased high by 0.025
-in one case, and in the other off by up to 0.18 in either direction depending on the acid. F5 compares the
-plant with the lab, so it relies on the change, which both data sets support; its absolute selectivities
-should not be read as predictions.
+Ullage reproduces both through `feed_point`, for feeds below about 0.2 % of the batch; the one pair with a
+larger feed (run 7 against run 10) shows a scale effect Ullage misses. On absolute values the evidence is
+weaker: biased high by 0.025 in one case, and in the other off by up to 0.18 in either direction depending on
+the acid. F5 compares the plant with the lab, so it relies on the change, which both data sets support for
+small feeds; its absolute selectivities should not be read as predictions.
 
 The feed-time series test F4. In the 1 L tank an 8 s feed (2.6–7.7 circulation times) gives X_S 0.027–0.037
 higher than a 35 s feed, while 35 s (13–39 t_c) and 216 s agree within 0.01; in the 20 L tank X_S stops
@@ -346,14 +439,134 @@ for T2 F1).
 | F8 accumulation: warn 25 %, fail 50 % | Acetic anhydride | peak 24.4 % (lab) to 21.2 % (2.5 m³): warns at every size for a 20 % limit, at none for 25 %; never fails for 40–60 % |
 
 The F4 critical scale is the most sensitive result in the paper. At constant P/V the circulation time grows as
-V^(2/9), so the critical scale goes as the factor^(−9/2): moving from the conservative end of Verschuren's
-50–80 range to the other end moves it 8.3-fold, from 843 L to 6.99 m³. This adds to the reasons (section 2.7)
-for treating the F4 critical scale as an illustration. The F5 verdict is robust: any fail limit from 2 to 5
-points puts the critical scale between 10 and 22 L, below the first plant size, because the feed-zone
-selectivity falls 9.7 points below the lab by 140 L and levels off there (9.8 at 10 m³). The F1 warning level sets how early a warning
-comes, not whether F1 fails; at the default 0.8 the T2 warning appears at half the failing volume (449 against
-881 L). The T_D24 warning margin (10 K) changes no result here: in T2 and Morton the MTSR is above T_D24
+V^(2/9), so the critical scale goes as the factor^(−9/2): moving from the conservative end of Verschuren's 50–80
+range to the other end moves it 8.3-fold, from 843 L to 6.99 m³. This adds to the reasons (section 2.7) for
+treating the F4 critical scale as an illustration. The F5 verdict is robust: any fail limit from 2 to 5 points
+puts the critical scale between 10 and 22 L, below the first plant size, because the feed-zone selectivity falls
+9.7 points below the lab by 140 L and levels off there (9.8 at 10 m³). The F1 warning level sets how early a
+warning comes, not whether F1 fails; at the default 0.8 the T2 warning appears at half the failing volume (449
+against 881 L). The T_D24 warning margin (10 K) changes no result here: in T2 and Morton the MTSR is above T_D24
 from the lab, and the other two cases have more than 170 K of headroom.
+
+---
+
+## 4. Discussion
+
+### 4.1 What the screen can be trusted for
+
+**Thermal hazards (RQ2).** In both runaway cases the decisive information was available at lab scale: from
+calorimetry and kinetics the processes are Stoessel class 5 before any scale-up, and Ullage reports this from
+the first vessel. What changes with size is the cooling margin, and the screen puts a number on it at each
+step: in T2 the heat release outgrows the jacket from 881 L, and in Morton the highest recoverable start
+temperature falls from 119.6 °C in the smallest pilot to 102.9 °C in the kettle that failed, below the
+108–110 °C the batch sheet asked for. Neither result is a forecast made before the event. The T2 kinetic model
+was published after the incident (Willey et al. 2011), and the Morton rate constant is calibrated to one
+batch-sheet observation, so the Morton scale trend is a consistency check, not an independent prediction.
+The class-5 verdicts depend only on measured calorimetry and published kinetics.
+
+**The change in selectivity with scale, for small feeds (RQ1).** F5 compares each plant size with the lab
+vessel, so what it needs from the model is the change with scale, not the absolute selectivity. On that the
+two data sets agree. With the feed at the surface (Bourne case) the side product rises from 6 to 44 L at
+constant P/V, and Ullage predicts the rise through the time a fed element spends in the low-dissipation bulk
+(+0.078 and +0.050 against +0.050). With the feed in the impeller discharge (iodide–iodate, concentrated
+acid) there is no rise from 1 to 20 L, and Ullage predicts none (within 0.002 against −0.010 to +0.010). At
+equal tip speed it gives the right sign and size (+0.034 to +0.037 against +0.019 to +0.034). The two cases
+differ in reaction, laboratory, measurement and feed position, and the same model with the same constants
+gets the direction of both. The practical lesson is the familiar one: where the feed enters decides whether
+constant P/V preserves selectivity. A screen that uses one dissipation ratio for the feed zone predicts no
+change at constant P/V whatever the feed position: right for the discharge feed, wrong for the surface feed.
+
+**F4 as a limit.** The 80-circulation-time rule never accepted a feed time that the data showed to be too
+short; the measured feed-time effects vanished between 13 and 59 circulation times. As a screening limit it
+errs on the safe side, by a factor of 1.4 to at least 6 in feed time. Its critical scale is another matter:
+it goes as the factor to the power −9/2 at constant P/V (Section 3.5), so it is reported only as an
+illustration.
+
+### 4.2 What it cannot be trusted for
+
+**Absolute selectivities.** The RMS error is 0.034 in ethanol yield for the Bourne case (bias +0.025, the
+conservative direction) and 0.114 in the segregation index for iodide–iodate, with a sign that depends on the
+acid concentration. For the concentrated-acid runs the error is bracketed by the incomplete dissociation of
+sulphuric acid, which Ullage, like the original authors, ignores; Baqueiro et al. (2018) showed directly that
+the second proton is only partly available. Whatever the cause, the absolute values should not be read as
+predictions of yield, and the paper does not use them as such. The 7 % difference from Verschuren's own
+E-model in the glass-lined vessel remains unexplained after checking kinetics, element volume, bulk update and
+feed path against the thesis; it is in the conservative direction.
+
+**Large feeds.** The one pair of runs with the same dilute acid in both tanks (runs 7 and 10) shows a scale
+effect at constant P/V of −0.03 to −0.12 in the segregation index, which Ullage misses entirely. The 1 L run
+fed 2.3 % of the charge as acid, ten times the fraction of the 20 L run and twenty times that of the
+concentrated-acid runs. A plausible explanation is mesomixing of the larger feed in the smaller tank, which
+the E-model does not include and F4 cannot see, since it compares only the feed time with the circulation
+time. This is a hypothesis fitted to one pair of runs, and the companion paper by the same authors, which
+fits a micromixing model to these data (Fournier et al. 1996b), has not yet been read **[check]**. Until it
+is tested, the RQ1 result holds for feeds of about 0.1–0.2 % of the batch, not for feeds of a few per cent.
+A feed-volume criterion for F4 is an obvious extension.
+
+**Feed-time effects.** The E-model does not reproduce the feed-time dependence measured at 19 L between 23 and
+98 circulation times; F4 flags such conditions instead of predicting them.
+
+### 4.3 Uncertainty (RQ3)
+
+The Monte Carlo runs confirm what the verification log predicted: the critical scale is most sensitive to the
+inputs with the weakest sources. For heat removal that is the jacket heat-transfer constant (S₁ 0.97 for the
+Bourne F1 scale), for the calibrated or assumed kinetics the rate constant (0.78 for Morton, 0.89 for the open
+T2 reconstruction), and for feed-zone mixing the circulating flow and the engulfment rate. Two results matter
+for use. First, a verdict can be robust while its critical scale is not: F5 fails just above the lab in nine
+samples out of ten, and any fail limit from 2 to 5 points keeps its critical scale between 10 and 22 L, but the
+F4 critical scale spans 218 L to 3.22 m³ between the 5th and 95th percentiles. Second, small samples mislead: at
+100 samples the engulfment factor looked like the main driver of F5, at 500 the two mixing factors are level.
+Reporting P(fail) at each size, rather than one critical volume, is the honest form of the answer.
+
+### 4.4 Industrial cases (RQ4)
+
+RQ4 is not answered. The industrial case studies it names could not be obtained in full text, and the one
+industrial comparison made, with Hovione's DynoChem prediction for acetic anhydride hydrolysis, compares two
+models with the same kinetics; their agreement (within one point of accumulation and 0.2 K) shows that the
+reactor model is implemented consistently with a widely used commercial tool, not that either predicts the
+plant **[check: revise if the case studies are obtained]**.
+
+### 4.5 Limitations
+
+- **Reactor model.** Every vessel is perfectly mixed for the heat and mass balances; mixing enters only
+  through the failure checks. Vessels have flat bases; there is no pressure or relief model, which in T2 was
+  the CSB's central finding.
+- **Correlations.** Power number, blend time and jacket coefficients come from standard correlations for a
+  few impeller types, flagged outside their fitted ranges. Some constants are still awaiting a primary source
+  (`docs/verification.md`); no result reported here depends on them except the F4 critical scale.
+- **Validation scale.** The mixing data reach 44 L and the scale factors are 2.6 in length or less; the
+  thermal cases reach plant scale but are reconstructions of single incidents. All five cases are
+  retrospective.
+- **Data read from figures.** The measured selectivities were read from published plots (±0.005 to ±0.01),
+  and the source of the iodide–iodate data plots one run twice with different values.
+- **Scope.** Gas–liquid mass transfer, solids suspension and heat-up time are implemented as first versions
+  but have no validation case and are outside this paper.
+- **Verification by one person.** Constants and case inputs were checked against primary sources by the
+  author alone; the record of every check is public so that others can repeat it.
+
+### 4.6 How to use it
+
+The screen is meant for the point where a lab recipe exists and a plant vessel is being chosen. It tells the
+user which failure modes to expect, at roughly what volume, and which input to measure better to narrow the
+answer. It does not replace calorimetry, a mixing study at an intermediate scale, or a process-safety review;
+it says which of those is needed first.
+
+---
+
+## 5. Conclusions
+
+- A single open screen can carry a lab recipe through a series of vessel sizes and report, for each failure
+  mode, the volume at which it first fails, with Monte Carlo uncertainty.
+- For two documented runaways the hazard was visible at lab scale (Stoessel class 5), and the screen
+  quantifies the cooling margin lost at each historical scale step.
+- For mixing-sensitive selectivity the screen predicts the change with scale in two independent data sets
+  for small feeds, including whether constant power per volume preserves selectivity; it does not predict
+  absolute selectivity reliably, and it misses a scale effect with a large dilute feed.
+- The 80-circulation-time feed rule is conservative; its critical scale is too sensitive to the rule's factor
+  to be read as more than an illustration.
+- The weakest inputs (jacket constant, calibrated kinetics, dissipation at the feed) dominate the uncertainty,
+  which tells the user what to measure next.
+- Validation against industrial failure case studies (RQ4) remains to be done.
 
 ---
 
@@ -369,10 +582,12 @@ PNG and PDF in `paper/figures/`.
   jacket is at the process temperature, so above the lab the ratio is infinite at every size.
 - **Figure 2** (`fig2_bourne_selectivity`). (a) Predicted against measured ethanol yield for the 16 Rushton
   experiments, with the feed path and with the mean dissipation. (b) The two constant-P/V pairs of Table 4.
-- **Figure 3** (`fig3_fournier`). Iodide–iodate (Fournier et al. 1996). (a) Predicted against measured X_S for
+- **Figure 3** (`fig3_fournier`). Iodide–iodate (Fournier et al. 1996a). (a) Predicted against measured X_S for
   all 10 runs; colour gives the acid concentration of the feed, squares the 20 L tank; grey band ±0.01 reading
-  error. (b) Run 1 (1 L, both plots of it in the source) and run 9 (20 L) against the mean dissipation, with
-  Ullage's curves for the two tanks, which coincide where they overlap.
+  error. (b) Concentrated acid, feed 0.11 % of the charge: run 1 (1 L, both plots of it in the source) and
+  run 9 (20 L) against the mean dissipation, with Ullage's curves for the two tanks, which coincide where they
+  overlap. (c) The same for the dilute acid: run 7 (1 L, feed 2.27 % of the charge) and run 10 (20 L, 0.23 %).
+  Ullage's curves again coincide; the measured values do not.
 - **Figure 4** (`fig4_p_fail`). P(fail) against working volume from the Monte Carlo (500 samples per case);
   squares are the actual Morton kettles.
 - **Figure 5** (`fig5_defaults`). Critical or first-warning scale against the project-default limit
@@ -388,19 +603,81 @@ scripts that produce the Monte Carlo runs, Table 8 and the figures are in `paper
 outputs in `paper/results/`; they were added after that tag (see open items). If the scripts are rerun on a
 later version before submission, cite that version's DOI instead.
 
+
+---
+
+## References
+
+Author-year style until a journal is chosen. Entries marked **[check]** have details not yet confirmed
+against the publication itself.
+
+- AIChE Annual Meeting (2020), paper 426g, "Coupling reaction kinetics, calorimetry and mixing studies for
+  successful scale-up of exothermic reactions" (conference abstract).
+  https://proceedings.aiche.org/conferences/aiche-annual-meeting/2020/proceeding/paper/426g-coupling-reaction-kinetics-calorimetry-and-mixing-studies-successful-scale-exothermic-reactions
+  **[check: authors; title as given on the proceedings page]**
+- Bałdyga, J., Bourne, J. R. (1989). Simplification of micromixing calculations. *Chem. Eng. J.* 42, 83–92.
+  **[check: full title includes the Part I subtitle]**
+- Baqueiro, C., Ibaseta, N., Guichardon, P., Falk, L. (2018). Influence of reagents choice (buffer, acid and
+  inert salt) on triiodide production in the Villermaux–Dushman method applied to a stirred vessel. *Chem.
+  Eng. Res. Des.* 136, 25–31. doi:10.1016/j.cherd.2018.04.017
+- Brorens et al. (2025). Comparative analysis of bioreactor design and scale-up for cultivated meat using
+  Monte Carlo-based timescale modeling. *Biotechnol. Bioeng.* doi:10.1002/bit.70308 **[check: authors,
+  volume, pages; DOI not found again on 2026-12-06]**
+- CSB (2000). *Investigation Report: Chemical Manufacturing Incident, Morton International, Inc., Paterson,
+  NJ, April 8, 1998.* Report No. 1998-06-I-NJ. US Chemical Safety and Hazard Investigation Board.
+- CSB (2009). *Investigation Report: T2 Laboratories, Inc. Runaway Reaction.* Report No. 2008-3-I-FL. US
+  Chemical Safety and Hazard Investigation Board.
+- Fogler, H. S. (2020). *Elements of Chemical Reaction Engineering*, 6th ed. Pearson. Example 13-6.
+- Fournier, M.-C., Falk, L., Villermaux, J. (1996a). A new parallel competing reaction system for assessing
+  micromixing efficiency — experimental approach. *Chem. Eng. Sci.* 51, 5053–5064.
+  doi:10.1016/0009-2509(96)00270-9
+- Fournier, M.-C., Falk, L., Villermaux, J. (1996b). A new parallel competing reaction system for assessing
+  micromixing efficiency — determination of micromixing time by a simple mixing model. *Chem. Eng. Sci.* 51,
+  5187–5192. doi:10.1016/S0009-2509(96)00340-5
+- Green, D. W., Southard, M. Z. (eds.) (2019). *Perry's Chemical Engineers' Handbook*, 9th ed. McGraw-Hill.
+  Section 18. Cited in the text as Perry's 9th ed.
+- Grenville, R. K. (1992). PhD thesis. Used as given in Perry's 9th ed. **[check: title and institution;
+  not read]**
+- Jasińska, M. (2015). Test reactions to study efficiency of mixing. *Chem. Process Eng.* 36, 171–208.
+  doi:10.1515/cpe-2015-0013 **[check: initial]**
+- Maestri, F., Copelli, S., Rota, R., Gigante, L., Lunghi, A., Cardillo, P. (2009). Simple procedure for
+  optimally scaling-up fine chemical processes. I. Practical tools. *Ind. Eng. Chem. Res.* **[check: volume,
+  pages, DOI]**
+- Pereira, M. C. C. (2021). *Reaction Calorimetry and Thermodynamic & Kinetic Modelling Towards a faster
+  Chemistry Development.* MSc thesis, Instituto Superior Técnico, Universidade de Lisboa.
+- Saltelli, A., Ratto, M., Andres, T., Campolongo, F., Cariboni, J., Gatelli, D., Saisana, M., Tarantola, S.
+  (2008). *Global Sensitivity Analysis: The Primer.* Wiley. **[check: that the given-data (binning) estimator
+  is described there, or cite its own source]**
+- Sinnott, R. K. (1999). *Coulson & Richardson's Chemical Engineering*, Vol. 6, 3rd ed. Butterworth-Heinemann.
+- Stoessel, F. (2020). *Thermal Safety of Chemical Processes: Risk Assessment and Process Design*, 2nd ed.
+  Wiley-VCH. **[check: subtitle]**
+- Sweere, A. P. J., Luyben, K. Ch. A. M., Kossen, N. W. F. (1987). Regime analysis and scale-down: tools to
+  investigate the performance of bioreactors. *Enzyme Microb. Technol.* 9, 386–398.
+- *The Chemical Engineer.* Rules of thumb: scale-up. https://www.thechemicalengineer.com/features/rules-of-thumb-scale-up/
+  **[check: author and date]**
+- Verschuren, I. L. M. (2001). *Feed stream mixing in stirred tank reactors.* PhD thesis, Technische
+  Universiteit Eindhoven. doi:10.6100/IR547715
+- Willey, R. J., Fogler, H. S., Cutlip, M. B. (2011). The integration of process safety into a chemical
+  reaction engineering course: kinetic modeling of the T2 incident. *Process Saf. Prog.* 30 (1).
+  **[check: pages; not read directly]**
+
 ---
 
 ## Open items before submission
 
-- **RQ4.** Obtain the *OPR&D* papers (Hovione impurity, AbbVie hot spots, GSK solids) through a library and
-  decide which can be modelled; GSK needs F7 (solids), which now exists in a first, unvalidated version.
-- **Bourne bias.** The +0.025 bias and the 7 % gap to Verschuren's own E-model remain unexplained after
-  checking kinetics, element volume, bulk update and feed path against the thesis (SOURCE.md, Pfaudler
-  paragraph). Say so in the paper; the gap is in the conservative direction.
-- **RQ1, second data set.** Fournier et al. (1996) is now a case (section 3.2). Its absolute errors (RMS 0.114,
-  sign depending on the acid) need a sentence in the Discussion; the reaction-zone ionic strength is the
-  suspected cause but was checked post hoc. Bourne (2008) is cited without having been read: read it, or drop
-  the citation. Values were read from figures of a copyrighted paper; the PDF is not in the repository.
-  Dell'Ava & Bourne (1987) remains unread.
+What only the author can supply is listed in `paper/author-tasks.md`.
+
+- **RQ4.** Obtain the industrial case studies (Hovione impurity, AbbVie hot spots, GSK solids) and decide which
+  can be modelled; GSK needs F7 (solids), which exists in a first, unvalidated version. Until then Section 4.4
+  reports RQ4 as unanswered.
+- **RQ1, Fournier Part II.** Fournier et al. (1996b) fits a micromixing model to the same data; read it before
+  submission, since it may explain the dilute-acid runs and the run 7 / run 10 scale effect (Section 4.2). The
+  erratum on p. 5363 of the same volume is unidentified. Dell'Ava & Bourne (1987) remains unread. Values
+  were read from figures of a copyrighted paper; the PDF is not in the repository.
+- **Prior-work search.** The novelty statement in the Introduction rests on general web searches. Run a
+  structured database search (Scopus or Web of Science) and read Maestri et al. (2009) Parts I and II in full.
+- **References.** Resolve every **[check]** in the reference list against the publication itself, and choose
+  the journal's reference style.
 - **Release for submission.** The paper scripts (`paper/scripts/`) were added after the v0.3.0 tag; the library
-  code they run is unchanged since that tag. Tag a release that contains them and cite its DOI.
+  code they run is unchanged since that tag. Rerun every script, tag a release that contains them, and cite
+  its DOI.

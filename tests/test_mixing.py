@@ -251,6 +251,9 @@ def test_fournier_kinetics_and_inputs(fournier):
     # Equal mean dissipation in geometrically similar tanks: N_20 / N_1 = (D_1 / D_20)^(2/3)
     eps1, eps20 = mod.mean_eps("1 L", 8.0), mod.mean_eps("20 L", 8.0 * (0.037 / 0.096) ** (2 / 3))
     assert eps20 / eps1 == pytest.approx(0.88 / 16.0 * (0.096 / 0.037) ** 3, rel=1e-9)  # 0.96: the charges are not exactly ~T^3
+    # Baqueiro et al. (2018) p.5: 0.5 mol/L H2SO4 (pKa2 1.99) holds 0.51 mol/L H+, 0.49 HSO4-, 0.01 SO4^2-
+    assert 1.0 * mod.free_proton_fraction(1.0) == pytest.approx(0.51, abs=0.005)  # free H+ (mol/L) of C_H = 1.0
+    assert mod.free_proton_fraction(4.0) == pytest.approx(0.5025, abs=1e-4)
 
 
 @pytest.mark.slow
@@ -266,12 +269,27 @@ def test_fournier_scale_effect_matches_at_constant_P_per_V(fournier):
 
 
 @pytest.mark.slow
+def test_fournier_dilute_acid_scale_effect_is_missed(fournier):
+    # Known failure, documented in SOURCE.md: the same dilute acid (run 7, 1 L; run 10, 20 L) at equal mean
+    # dissipation. Ullage predicts the same X_S in both tanks; measured, the 1 L tank gives 0.12 more.
+    mod, base = fournier
+    x1, x20 = mod.predict(base, "run 7", 1.32 / 0.5297), mod.predict(base, "run 10", 1.32)
+    assert x20 - x1 == pytest.approx(0.0, abs=0.003)
+    assert x20 == pytest.approx(0.031, abs=0.003)
+    run7 = next(pts for run, _, pts in mod.DATA if run == "run 7")
+    assert mod.interp_logN(run7, 1.32 / 0.5297) - 0.0368 == pytest.approx(0.120, abs=0.005)
+    assert mod.RUNS["run 7"][5] / 10 / mod.TANKS["1 L"][0] == pytest.approx(2.27, abs=0.01)  # acid, % of charge
+
+
+@pytest.mark.slow
 def test_fournier_absolute_values_regression(fournier):
     # Not a validation: SOURCE.md reports the absolute error (RMS 0.114). Guards the published numbers.
     mod, base = fournier
     assert mod.predict(base, "run 1", 8.0) == pytest.approx(0.326, abs=0.003)
     assert mod.predict(base, "run 7", 5.86) == pytest.approx(0.009, abs=0.002)
     assert mod.predict(base, "run 1", 8.0, zone_I=True) == pytest.approx(0.264, abs=0.003)
+    # Lower acid bound: only the free protons of the H2SO4 feed react (SOURCE.md section 4)
+    assert mod.predict(base, "run 1", 8.0, hso4=True) == pytest.approx(0.155, abs=0.003)
 
 
 def test_fournier_f4_is_conservative_against_the_measured_feed_times(fournier):

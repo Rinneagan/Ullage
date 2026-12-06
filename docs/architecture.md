@@ -359,19 +359,25 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 > user supplied Fournier, Falk & Villermaux (1996); values were read from its figures (the PDF is copyrighted
 > and not in the repository). Iodide–iodate in 1 and 20 L Rushton tanks, feed in the impeller discharge. The
 > scale effect matches (none at constant P/V, +0.034–0.037 vs +0.019–0.034 at equal tip speed); absolute X_S is off
-> (RMS 0.114, sign set by the acid concentration; the ionic strength of the reaction zone is the suspected
-> cause). F4 is conservative against the measured critical feed times. Details in the case's SOURCE.md.
+> (RMS 0.114, sign set by the acid concentration; incomplete dissociation of sulphuric acid, Baqueiro et al.
+> 2018, brackets the concentrated-acid runs; the dilute-acid runs are unexplained). The same dilute acid in
+> both tanks (runs 7, 10) shows a scale effect at constant P/V that Ullage misses, so the scale result holds for
+> small feeds only. F4 is conservative against the measured critical feed times. Details in the case's SOURCE.md.
 >
-> **v0.4, second mixing data set for RQ1 (2026-12-05): none found in open sources.** RQ1 still rests on one
-> data set (Verschuren 2001). Searched: open theses and repositories for a mixing-sensitive reaction (Bourne
+> **v0.4, second mixing data set for RQ1 (2026-12-05): none found in open sources.** *Superseded later the same
+> day: the user supplied Fournier et al. (1996), now `cases/fournier_dushman/` (note above).* At the time RQ1
+> rested on one data set (Verschuren 2001). Searched: open theses and repositories for a mixing-sensitive reaction (Bourne
 > reactions, iodide–iodate) measured in stirred vessels of two or more sizes. Checked and rejected:
 > Martín Díaz (2022, Luleå MSc, DiVA) has vessel calculations and heat-transfer tests but no reaction
-> measurements; the TU/e
+> measurements; Rousseaux, Muhr & Plasari (2001, *Can. J. Chem. Eng.* 79, 697–707, read 2026-12-06) used the
+> iodide–iodate method in one unbaffled 0.15 m vessel only (micromixing times, not segregation indices, and
+> no second size; the authors say devices of at least two sizes are needed to fix their correlation); the TU/e
 > thesis "Feed stream mixing in stirred tank reactors" is Verschuren's own. Known candidates that need
 > library access: Fournier, Falk & Villermaux (1996, *Chem. Eng. Sci.*, iodide–iodate in 1 and 20 L tanks);
 > Dell'Ava & Bourne (1987, *Chem. Eng. Res. Des.*, "Micro- and macro-mixing in stirred tank reactors of
 > different sizes"). Both are known only from search abstracts so far. The paper must state that
-> RQ1 is validated on one data set until one of these is added.
+> RQ1 is validated on one data set until one of these is added. (Done with Fournier et al.; Dell'Ava & Bourne
+> is still unread.)
 >
 > **v0.4, Morton case (2026-12-03):** `cases/morton_y96/` reconstructs the 1998 Morton Yellow 96 runaway
 > from the CSB report and public-meeting transcript. No kinetic model is published, so the rate constant is
@@ -406,6 +412,6 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 
 ## 11. Open decisions
 1. ~~Package name~~: **decided: Ullage** (2026-12-02). Form: **engine first, then web app** (Python library + CLI for research; browser app on the same engine for everyone else).
-2. **Licence**: MIT (simplest) vs Apache-2.0 (patent clause).
+2. ~~Licence~~: **decided: MIT** (`LICENSE`, `pyproject.toml`).
 3. **Kinetics input when unknown:** v1 requires kinetics. A kinetics-light mode (calorimetry heat-flow curve only, in the spirit of Maestri/Rota's kinetics-free method) could come in v2.
 4. **Vessel catalogue data:** generic standard sizes (DIN 28136 glass-lined series) vs user-supplied.
