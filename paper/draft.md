@@ -52,19 +52,19 @@ the key issues (CSB 2009). In 1998 a runaway at Morton International, Paterson, 
 1000-gallon kettles, with temperature excursions in a growing share of batches (CSB 2000). Failures of
 selectivity are less dramatic: in one case presented by Hovione, an impurity held at or below
 1.2 area % in the laboratory reached 30 area % in the first 30 kg batch and was explained afterwards with a
-kinetic model and a mixing analysis (AIChE 2020, paper 426g) **[check: authors of the abstract]**.
+kinetic model and a mixing analysis (Ataíde et al. 2020).
 
 Each mechanism has an established analysis. Regime analysis compares the characteristic times of reaction,
 mixing and transport to find the limiting step (Sweere et al. 1987). Rules of thumb set how much faster
-than the reaction the vessel must mix (*The Chemical Engineer*, "Rules of thumb: scale-up"). Stoessel's
+than the reaction the vessel must mix (Cleaver, *The Chemical Engineer*). Stoessel's
 criticality classes rank the thermal risk of a process from four temperatures (Stoessel 2020). For a fast
 competing feed, the engulfment model of Bałdyga and Bourne (1989) predicts the product distribution from the
 local dissipation, and Verschuren (2001) followed a fed element along its path through a stirred tank. For
 exothermic semibatch reactors, boundary and temperature diagrams give a safe and productive scale-up
-procedure (Maestri et al. 2009) **[check: read Parts I and II in full]**. Commercial packages such as
+procedure (Maestri et al. 2009) **[check: cited from the abstract; read in full]**. Commercial packages such as
 DynoChem and VisiMix implement many of these calculations for a process model built by a specialist.
 Timescale analysis has been combined with Monte Carlo sampling to compare bioreactor designs across scales
-(Brorens et al. 2025).
+(Brorens et al. 2026).
 
 What is missing, as far as we found, is a tool that applies these analyses together, automatically, to a
 recipe on the whole path from the laboratory to the plant, and reports where along that path each one first
@@ -81,7 +81,8 @@ fails. This paper describes the method and tests it on five cases against four r
 - **RQ2.** Would the combined thermal checks have flagged documented runaway processes before scale-up?
 - **RQ3.** How much does the uncertainty in correlations and kinetics move the critical scale, and which
   input dominates?
-- **RQ4.** Does the screen reproduce failures reported in industrial scale-up case studies?
+- **RQ4.** Does the screen's reactor model agree with an industrial scale-up prediction made with a commercial
+  tool from the same kinetics?
 
 ---
 
@@ -162,7 +163,7 @@ F8 reports the peak accumulation X_ac = n_key(t)/n_key,total of the dosed reacta
 ### 2.5 Mixing checks (F3, F4, F5)
 
 **F3** compares the shortest half-life of the key reactant in the isothermal run with eight blend times
-(*The Chemical Engineer*, "Rules of thumb: scale-up"). For an instantaneous feed, where the fed reagent never
+(Cleaver, *The Chemical Engineer*). For an instantaneous feed, where the fed reagent never
 builds up, the half-life is taken from the feed's reaction time 1/(k c₀).
 
 **F4 and F5** apply when a semibatch feed is consumed by two or more reactions and reacts faster than one
@@ -195,7 +196,8 @@ Latin-hypercube sampling and each is screened on 15 sizes; the critical scale of
 linearly in log V between the last passing and first failing size. The output is P(fail) at each size, the
 median and 5–95 % range of each critical scale, and for each input the Spearman rank correlation and a
 first-order index S₁ = Var(E[Y|X_i])/Var(Y) estimated from the same sample by binning, with the small-sample
-bias (B − 1)/(N − 1) subtracted (given-data estimator; Saltelli et al. 2008).
+bias (B − 1)/(N − 1) subtracted (S₁ as defined by Saltelli et al. 2008; estimation from given data as in
+Plischke et al. 2013; the bias correction is Ullage's own).
 
 **Table 2. Model-uncertainty factors (project defaults).**
 
@@ -232,7 +234,7 @@ which is calibrated to one batch-sheet observation and is labelled as such.
 | Morton International, 1998 (RQ2) | Same, and does the cooling margin shrink at each scale step? | CSB calorimetry; rate constant calibrated | Batch history 80-gal pilot → 2000-gal kettle |
 | Third Bourne reaction (RQ1) | Does F5 predict the measured loss of selectivity on scale-up? | Verschuren (2001): 16 Rushton experiments at 6, 19 and 44 L; 5 in a 6 L glass-lined vessel | Measured ethanol yields (read from figures, ±0.005) |
 | Iodide–iodate reaction (RQ1, second data set) | Same, with a different reaction, laboratory and feed position; does F4's feed-time limit hold? | Fournier et al. (1996a): 10 runs in geometrically similar 1 and 20 L Rushton tanks, feed in the impeller discharge; feed-time series | Measured segregation index X_S (read from figures, ±0.01) |
-| Acetic anhydride hydrolysis (RQ4 stand-in) | Does the reactor model agree with an industrial scale-up prediction? | Pereira (2021), Hovione: kinetics from calorimetry, 2500 L UA | DynoChem prediction (model, not plant data) |
+| Acetic anhydride hydrolysis (RQ4) | Does the reactor model agree with an industrial scale-up prediction? | Pereira (2021), Hovione: kinetics from calorimetry, 2500 L UA | DynoChem prediction (model, not plant data) |
 
 ---
 
@@ -395,10 +397,9 @@ Across cases, the dominant uncertainty is the one the verification log predicted
 constant for heat removal, the rate constant where the kinetics are calibrated or assumed, and for feed-zone
 mixing the circulation and dissipation at the feed.
 
-### 3.4 Industrial cross-check (RQ4, partial)
+### 3.4 Industrial cross-check (RQ4)
 
-The *OPR&D* failure cases named in RQ4 could not be obtained in full text, so RQ4 is not yet answered. As an
-interim benchmark, Ullage was run on an industrial scale-up prediction made at Hovione with DynoChem
+Ullage was run on an industrial scale-up prediction made at Hovione with DynoChem
 (Pereira 2021): acetic anhydride dosed over 30 min into water in a 2500 L reactor with the jacket at 25 °C,
 with kinetics fitted to reaction calorimetry (E_a 55.2 kJ/mol, ΔH −57.9 kJ/mol) and the plant UA
 (2918.8 W/K) from a measurement at 1500 L.
@@ -518,13 +519,18 @@ F4 critical scale spans 218 L to 3.22 m³ between the 5th and 95th percentiles. 
 100 samples the engulfment factor looked like the main driver of F5, at 500 the two mixing factors are level.
 Reporting P(fail) at each size, rather than one critical volume, is the honest form of the answer.
 
-### 4.4 Industrial cases (RQ4)
+### 4.4 Industrial cross-check (RQ4)
 
-RQ4 is not answered. The industrial case studies it names could not be obtained in full text, and the one
-industrial comparison made, with Hovione's DynoChem prediction for acetic anhydride hydrolysis, compares two
-models with the same kinetics; their agreement (within one point of accumulation and 0.2 K) shows that the
-reactor model is implemented consistently with a widely used commercial tool, not that either predicts the
-plant **[check: revise if the case studies are obtained]**.
+Ullage and DynoChem, given the same calorimetric kinetics and plant UA, agree on the acetic anhydride
+hydrolysis at 2500 L within one point of accumulation and 0.2 K. That answers RQ4 in the affirmative but
+narrowly: it shows that the reactor model is implemented consistently with a widely used commercial tool, not
+that either predicts the plant. The stronger test, a published industrial scale-up failure with kinetics,
+vessel geometry and the observed outcome, could not be made. The best-documented candidate found, an
+impurity that rose from at most 1.2 area % in the laboratory to 30 area % in the first 30 kg batch, is
+reported only as a conference abstract without kinetics or vessel data (Ataíde et al. 2020); other cases
+known from secondary summaries could not be traced to a publication. We found no industrial failure in open
+sources with enough published data to be modelled; such a case would be the most useful addition to this
+benchmark.
 
 ### 4.5 Limitations
 
@@ -566,7 +572,8 @@ it says which of those is needed first.
   to be read as more than an illustration.
 - The weakest inputs (jacket constant, calibrated kinetics, dissipation at the feed) dominate the uncertainty,
   which tells the user what to measure next.
-- Validation against industrial failure case studies (RQ4) remains to be done.
+- The reactor model agrees with an industrial DynoChem prediction from the same kinetics (RQ4); a test
+  against a documented industrial failure remains to be done, for want of a published case with data.
 
 ---
 
@@ -608,58 +615,60 @@ later version before submission, cite that version's DOI instead.
 
 ## References
 
-Author-year style until a journal is chosen. Entries marked **[check]** have details not yet confirmed
-against the publication itself.
+Author-year style until a journal is chosen. Bibliographic details were checked against Crossref or the
+publisher's or repository's record on 2026-12-06. **[check]** marks what is still open.
 
-- AIChE Annual Meeting (2020), paper 426g, "Coupling reaction kinetics, calorimetry and mixing studies for
-  successful scale-up of exothermic reactions" (conference abstract).
-  https://proceedings.aiche.org/conferences/aiche-annual-meeting/2020/proceeding/paper/426g-coupling-reaction-kinetics-calorimetry-and-mixing-studies-successful-scale-exothermic-reactions
-  **[check: authors; title as given on the proceedings page]**
-- Bałdyga, J., Bourne, J. R. (1989). Simplification of micromixing calculations. *Chem. Eng. J.* 42, 83–92.
-  **[check: full title includes the Part I subtitle]**
+- Ataíde, F., Sardinha, J., Mendonça, R., Gonçalves, E., Monteiro, A., Nascimento, S. (2020). Coupling
+  reaction kinetics, calorimetry and mixing studies for successful scale-up of exothermic reactions. AIChE
+  Annual Meeting 2020, paper 426g (abstract). ISBN 978-0-8169-1114-1.
+- Bałdyga, J., Bourne, J. R. (1989). Simplification of micromixing calculations. I. Derivation and
+  application of new model. *Chem. Eng. J.* 42 (2), 83–92. doi:10.1016/0300-9467(89)85002-6
 - Baqueiro, C., Ibaseta, N., Guichardon, P., Falk, L. (2018). Influence of reagents choice (buffer, acid and
   inert salt) on triiodide production in the Villermaux–Dushman method applied to a stirred vessel. *Chem.
   Eng. Res. Des.* 136, 25–31. doi:10.1016/j.cherd.2018.04.017
-- Brorens et al. (2025). Comparative analysis of bioreactor design and scale-up for cultivated meat using
-  Monte Carlo-based timescale modeling. *Biotechnol. Bioeng.* doi:10.1002/bit.70308 **[check: authors,
-  volume, pages; DOI not found again on 2026-12-06]**
+- Brorens, P. J. T., Ottens, M., Haringa, C. (2026). Comparative analysis of bioreactor design and scale-up
+  for cultivated meat using Monte Carlo-based timescale modeling. *Biotechnol. Bioeng.*, published online 14
+  July 2026. doi:10.1002/bit.70308 **[check: volume and pages once issued]**
+- Cleaver, J. Rules of thumb: scale-up. *The Chemical Engineer* (online feature).
+  https://www.thechemicalengineer.com/features/rules-of-thumb-scale-up/ **[check: date; the page is behind a
+  bot check, author from search results]**
 - CSB (2000). *Investigation Report: Chemical Manufacturing Incident, Morton International, Inc., Paterson,
   NJ, April 8, 1998.* Report No. 1998-06-I-NJ. US Chemical Safety and Hazard Investigation Board.
 - CSB (2009). *Investigation Report: T2 Laboratories, Inc. Runaway Reaction.* Report No. 2008-3-I-FL. US
   Chemical Safety and Hazard Investigation Board.
 - Fogler, H. S. (2020). *Elements of Chemical Reaction Engineering*, 6th ed. Pearson. Example 13-6.
 - Fournier, M.-C., Falk, L., Villermaux, J. (1996a). A new parallel competing reaction system for assessing
-  micromixing efficiency — experimental approach. *Chem. Eng. Sci.* 51, 5053–5064.
+  micromixing efficiency — experimental approach. *Chem. Eng. Sci.* 51 (22), 5053–5064.
   doi:10.1016/0009-2509(96)00270-9
 - Fournier, M.-C., Falk, L., Villermaux, J. (1996b). A new parallel competing reaction system for assessing
-  micromixing efficiency — determination of micromixing time by a simple mixing model. *Chem. Eng. Sci.* 51,
-  5187–5192. doi:10.1016/S0009-2509(96)00340-5
+  micromixing efficiency — determination of micromixing time by a simple mixing model. *Chem. Eng. Sci.* 51
+  (23), 5187–5192. doi:10.1016/S0009-2509(96)00340-5
 - Green, D. W., Southard, M. Z. (eds.) (2019). *Perry's Chemical Engineers' Handbook*, 9th ed. McGraw-Hill.
   Section 18. Cited in the text as Perry's 9th ed.
-- Grenville, R. K. (1992). PhD thesis. Used as given in Perry's 9th ed. **[check: title and institution;
-  not read]**
-- Jasińska, M. (2015). Test reactions to study efficiency of mixing. *Chem. Process Eng.* 36, 171–208.
-  doi:10.1515/cpe-2015-0013 **[check: initial]**
+- Grenville, R. K. (1992). *Blending of viscous Newtonian and pseudo-plastic fluids.* PhD thesis, Cranfield
+  Institute of Technology. Not read; used as given in Perry's 9th ed.
+- Jasińska, M. (2015). Test reactions to study efficiency of mixing. *Chem. Process Eng.* 36 (2), 171–208.
+  doi:10.1515/cpe-2015-0013
 - Maestri, F., Copelli, S., Rota, R., Gigante, L., Lunghi, A., Cardillo, P. (2009). Simple procedure for
-  optimally scaling-up fine chemical processes. I. Practical tools. *Ind. Eng. Chem. Res.* **[check: volume,
-  pages, DOI]**
+  optimally scaling-up fine chemical processes. I. Practical tools. *Ind. Eng. Chem. Res.* 48 (3), 1307–1315.
+  doi:10.1021/ie800465d **[check: cited from its abstract; the open repository copy is behind a bot check]**
 - Pereira, M. C. C. (2021). *Reaction Calorimetry and Thermodynamic & Kinetic Modelling Towards a faster
   Chemistry Development.* MSc thesis, Instituto Superior Técnico, Universidade de Lisboa.
+- Plischke, E., Borgonovo, E., Smith, C. L. (2013). Global sensitivity measures from given data. *Eur. J.
+  Oper. Res.* 226 (3), 536–550. doi:10.1016/j.ejor.2012.11.047 **[check: not read]**
 - Saltelli, A., Ratto, M., Andres, T., Campolongo, F., Cariboni, J., Gatelli, D., Saisana, M., Tarantola, S.
-  (2008). *Global Sensitivity Analysis: The Primer.* Wiley. **[check: that the given-data (binning) estimator
-  is described there, or cite its own source]**
+  (2008). *Global Sensitivity Analysis: The Primer.* Wiley. **[check: not read; cited for the definition of
+  the first-order index]**
 - Sinnott, R. K. (1999). *Coulson & Richardson's Chemical Engineering*, Vol. 6, 3rd ed. Butterworth-Heinemann.
 - Stoessel, F. (2020). *Thermal Safety of Chemical Processes: Risk Assessment and Process Design*, 2nd ed.
-  Wiley-VCH. **[check: subtitle]**
+  Wiley-VCH. ISBN 978-3-527-33921-1.
 - Sweere, A. P. J., Luyben, K. Ch. A. M., Kossen, N. W. F. (1987). Regime analysis and scale-down: tools to
-  investigate the performance of bioreactors. *Enzyme Microb. Technol.* 9, 386–398.
-- *The Chemical Engineer.* Rules of thumb: scale-up. https://www.thechemicalengineer.com/features/rules-of-thumb-scale-up/
-  **[check: author and date]**
+  investigate the performance of bioreactors. *Enzyme Microb. Technol.* 9 (7), 386–398.
 - Verschuren, I. L. M. (2001). *Feed stream mixing in stirred tank reactors.* PhD thesis, Technische
   Universiteit Eindhoven. doi:10.6100/IR547715
 - Willey, R. J., Fogler, H. S., Cutlip, M. B. (2011). The integration of process safety into a chemical
-  reaction engineering course: kinetic modeling of the T2 incident. *Process Saf. Prog.* 30 (1).
-  **[check: pages; not read directly]**
+  reaction engineering course: kinetic modeling of the T2 incident. *Process Saf. Prog.* 30 (1), 39–44.
+  doi:10.1002/prs.10431 (the kinetic model is used through Fogler 2020)
 
 ---
 
@@ -667,13 +676,13 @@ against the publication itself.
 
 What only the author can supply is listed in `paper/author-tasks.md`.
 
-- **RQ4.** Obtain the industrial case studies (Hovione impurity, AbbVie hot spots, GSK solids) and decide which
-  can be modelled; GSK needs F7 (solids), which exists in a first, unvalidated version. Until then Section 4.4
-  reports RQ4 as unanswered.
+- **RQ4.** Reworded on 2026-12-09 to the industrial cross-check actually made (author's decision). If a
+  published industrial failure with kinetics, geometry and outcome turns up, add it as a case (Section 4.4).
 - **RQ1, Fournier Part II.** Fournier et al. (1996b) fits a micromixing model to the same data; read it before
   submission, since it may explain the dilute-acid runs and the run 7 / run 10 scale effect (Section 4.2). The
-  erratum on p. 5363 of the same volume is unidentified. Dell'Ava & Bourne (1987) remains unread. Values
-  were read from figures of a copyrighted paper; the PDF is not in the repository.
+  erratum on p. 5363 of the same volume is unidentified. Bourne & Dell'Ava (1987, Chem. Eng. Res. Des. 65,
+  180–186; full text not open) remains unread. Values were read from figures of a copyrighted paper; the PDF is
+  not in the repository.
 - **Prior-work search.** The novelty statement in the Introduction rests on general web searches. Run a
   structured database search (Scopus or Web of Science) and read Maestri et al. (2009) Parts I and II in full.
 - **References.** Resolve every **[check]** in the reference list against the publication itself, and choose

@@ -342,7 +342,9 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 > 30 min feed into 2500 L with a 25 °C jacket. Peak accumulation 21.2 % vs 20 %, 27.8 °C vs 27.6 °C at the
 > end of the feed; with the 2 h 13 min feed 5.7 % vs the 5 % target. Model against model, not plant data.
 > The Bechamp case was not added: it is a solid–liquid, mass-transfer-limited reaction that Ullage does not
-> model (Camps et al., KU Leuven). Fix found on the way: F1 with the coolant at the process temperature
+> model (Camps et al., KU Leuven). *Update 2026-12-09: RQ4 reworded to this cross-check (does the reactor model
+> agree with an industrial prediction from the same kinetics?); the AbbVie and GSK cases could not be traced to a
+> publication.* Fix found on the way: F1 with the coolant at the process temperature
 > reported "0 kW needs inf%"; it now reports the peak release and says the jacket has no driving force.
 >
 > **v0.5, F6, F7, F9 as built (2026-12-05):** optional recipe sections switch them on.
@@ -376,7 +378,7 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 > library access: Fournier, Falk & Villermaux (1996, *Chem. Eng. Sci.*, iodide–iodate in 1 and 20 L tanks);
 > Dell'Ava & Bourne (1987, *Chem. Eng. Res. Des.*, "Micro- and macro-mixing in stirred tank reactors of
 > different sizes"). Both are known only from search abstracts so far. The paper must state that
-> RQ1 is validated on one data set until one of these is added. (Done with Fournier et al.; Dell'Ava & Bourne
+> RQ1 is validated on one data set until one of these is added. (Done with Fournier et al.; Bourne & Dell'Ava, CHERD 65 (1987) 180–186,
 > is still unread.)
 >
 > **v0.4, Morton case (2026-12-03):** `cases/morton_y96/` reconstructs the 1998 Morton Yellow 96 runaway

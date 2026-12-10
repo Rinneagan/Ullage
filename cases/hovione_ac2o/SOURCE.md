@@ -9,8 +9,10 @@ model against model: Ullage against the prediction in [P21]. Agreement shows tha
 jacket model gives the same answer as an industrial tool for the same inputs; it does not show that
 either matches a real 2500 L batch.
 
-**Why this case (RQ4).** RQ4 asks whether Ullage reproduces failure modes in published *OPR&D* scale-up
-case studies (Hovione impurity, AbbVie hot spots, GSK solids). None of these could be read: the
+**Why this case (RQ4).** RQ4 was first posed as whether Ullage reproduces failure modes in published *OPR&D*
+scale-up case studies (Hovione impurity, AbbVie hot spots, GSK solids). On 2026-12-09 it was reworded to
+what this case tests: does Ullage's reactor model agree with an industrial scale-up prediction made with a
+commercial tool from the same kinetics? The original cases could not be used. None of these could be read: the
 *OPR&D* full texts are not open access (pubs.acs.org refuses automated access), and the Hovione impurity
 case is published only as an AIChE 2020 abstract (paper 426g, F. Ataíde) without numbers. The thesis
 below, from the same Hovione group, is open and gives every input of a plant prediction, so it is used
@@ -81,4 +83,6 @@ temperature by at most 0.2 K and the peak accumulation by at most 0.2 points.
   digitised.
 - **Unknown inputs.** c_p, feed temperature and whether 2500 L is the volume before or after the feed are
   not given; the sensitivity check shows they do not change the comparison.
-- **Not an *OPR&D* failure case.** RQ4 as posed still needs the *OPR&D* papers (see above).
+- **Not a failure case.** Model against model: it answers RQ4 as reworded, not the original question about
+  documented industrial failures, for which no published case with enough data was found (the AbbVie and GSK
+  cases could not be traced to a publication; the Hovione impurity abstract gives no kinetics).

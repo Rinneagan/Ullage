@@ -22,6 +22,10 @@ The core difficulty: **you cannot keep all scale-dependent quantities constant a
 
 ### Documented consequences
 - **Mixing-driven impurity (Hovione):** a key impurity at ≤1.2 area% in the lab reached **30 area%** in the first 30 kg batch. It was diagnosed afterwards with a kinetic model plus Bourne's mixing framework [verified: AIChE 2020, paper 426g].
+> **Update 2026-12-06:** the Hovione abstract was read (AIChE 2020 paper 426g, Ataíde et al.; outcome only, no
+> kinetics). The AbbVie and GSK cases below could not be traced to any publication in repeated web searches;
+> treat them as unverified and do not cite them.
+
 - **Local hot spots (AbbVie):** variable yields at pilot scale were traced through meso-mixing analysis and CFD to local temperature hot spots [seen in an AIChE abstract via search summary; exact paper number **to confirm**].
 - **Solids suspension (GSK):** solid Cs₂CO₃ couldn't be suspended with overhead stirring at scale, giving inconsistent reaction times [verified via secondary summary; primary OPR&D paper **to read**].
 - **Typical cost:** inefficient scale-up of mixing-sensitive reactions is reported to lose around **5% yield** [verified: Camps et al., UHasselt manuscript].
@@ -37,7 +41,7 @@ The core difficulty: **you cannot keep all scale-dependent quantities constant a
 - Sweere, Luyben and Kossen (1986–1989) introduced **regime analysis**: compute the characteristic time of each mechanism (reaction, mixing, mass transfer, heat transfer). The slowest mechanism relative to the process limits the rate [verified: Sweere et al. 1987, *Enzyme Microb. Technol.* 9:386–398; 1989 *Bioprocess Eng.* baker's-yeast verification].
 - It's described as "the most spread and straightforward tool" for finding limiting steps [verified: AIChE 2012, paper 593ay].
 - **Gap:** regime analysis is used mostly in **bioprocessing** (fermenters), done by hand, and usually at a single scale. It isn't routinely applied to fine-chemical or pharmaceutical batch reactors as an automated scan across scales.
-- A 2025 *Biotechnology & Bioengineering* paper combines timescale analysis with **Monte Carlo uncertainty** to compare bioreactor types for cultivated meat [verified: doi 10.1002/bit.70308]. This is the closest methodological precedent, but it's for bioreactors and doesn't cover chemical reaction selectivity or thermal safety.
+- A 2026 *Biotechnology & Bioengineering* paper combines timescale analysis with **Monte Carlo uncertainty** to compare bioreactor types for cultivated meat [verified: doi 10.1002/bit.70308]. This is the closest methodological precedent, but it's for bioreactors and doesn't cover chemical reaction selectivity or thermal safety.
 
 ### 2.2 Similarity and dimensional analysis
 - Classical scale-up keeps one criterion constant (power per volume, tip speed, kLa, blend time) [verified: review summaries].
@@ -88,7 +92,7 @@ Across the literature and tools reviewed:
 2. **Reactive, not predictive.** The documented cases (Hovione, AbbVie, GSK, T2) were analysed *after* failure.
 3. **Single-scale.** Analyses usually compare lab vs. one target scale, not where along the scale-up path each mechanism crosses its limit.
 4. **Expert-gated and closed.** The capable tools (Dynochem, VisiMix) are commercial, and each process needs a custom model.
-5. **Uncertainty ignored.** Correlations and kinetics carry large uncertainty, but screening results are given as single numbers. The 2025 bioreactor Monte Carlo study shows this can be done, but not yet for chemical reactors.
+5. **Uncertainty ignored.** Correlations and kinetics carry large uncertainty, but screening results are given as single numbers. The 2026 bioreactor Monte Carlo study shows this can be done, but not yet for chemical reactors.
 6. **Regime analysis hasn't crossed over.** It's a mature bioprocess method that hasn't been systematised for fine-chemical and pharmaceutical batch reactions.
 
 ---
@@ -108,12 +112,12 @@ Across the literature and tools reviewed:
 - **RQ1:** Can a characteristic-time framework predict the scale at which known mixing-sensitive reactions (Bourne reactions, Villermaux–Dushman) lose selectivity, within experimental error?
 - **RQ2:** Would combined screening (heat + Stoessel classes) have flagged the T2 Laboratories process as critical before operation?
 - **RQ3:** How much does correlation and kinetic uncertainty change the predicted critical scale, and which input dominates?
-- **RQ4:** Does the framework reproduce the failure mode in published OPR&D scale-up case studies (Hovione impurity, AbbVie hot spots, GSK solids)?
+- **RQ4:** ~~Does the framework reproduce the failure mode in published OPR&D scale-up case studies (Hovione impurity, AbbVie hot spots, GSK solids)?~~ Reworded 2026-12-09: does the screen's reactor model agree with an industrial scale-up prediction made with a commercial tool from the same kinetics? (The original cases could not be traced or have no published data.)
 
 ### Positioning against closest prior work (from novelty check, §8)
 - **vs. Maestri/Rota/Copelli boundary diagrams:** they give *thermal* safe-and-productive scale-up for exothermic semibatch reactors. We **adopt** their boundary-diagram criterion as the thermal module, *alongside* Stoessel classes, and add mixing selectivity, mass transfer, solids and uncertainty, scanned across scales.
 - **vs. Dynochem thermal-risk "what-if" scenarios:** similar questions, but commercial, built manually for each process and scenario, with no uncertainty and no critical-scale output. We provide an open, automated, reproducible scan.
-- **vs. Brorens et al. 2025:** same method family (timescales + Monte Carlo), but for bioreactors. We extend it to chemical reaction selectivity and thermal safety.
+- **vs. Brorens et al. 2026:** same method family (timescales + Monte Carlo), but for bioreactors. We extend it to chemical reaction selectivity and thermal safety.
 - **vs. hybrid ML scale-up (Nature Comms 2025):** data-driven transfer learning for one specific system. Ours is mechanistic-first, needs only lab data, and is general across reactions.
 
 ---
@@ -136,7 +140,7 @@ Across the literature and tools reviewed:
 2. Stoessel, *Thermal Safety of Chemical Processes*: criticality classes, MTSR, TMRad
 3. CSB T2 Laboratories final report (full PDF): extract chemistry and kinetic data for validation
 4. Sweere et al. 1987: regime analysis method
-5. Brorens et al. 2025, *Biotechnol. Bioeng.*: timescale + Monte Carlo precedent
+5. Brorens et al. 2026, *Biotechnol. Bioeng.*: timescale + Monte Carlo precedent
 6. Fyfe et al. 2024, *OPR&D*: Bourne protocol workflow
 7. OPR&D "Lessons Learned in Organic Process Chemistry" issue: more case studies
 8. *Handbook of Industrial Mixing*: correlations for blend time, power number, kLa, suspension (Njs)
@@ -157,7 +161,7 @@ Across the literature and tools reviewed:
 |---|---|---|---|
 | **Maestri, Rota, Copelli et al.**: boundary and temperature diagrams; "Simple Procedure for Optimally Scaling-up Fine Chemical Processes I & II" (I&EC Res. ~2009); kinetics-free variant (2016) | Safe *and* productive scale-up of exothermic **semibatch** reactors, validated on industrial nitrations | **High on the thermal side** | Thermal only. Needs kinetics (or the kinetics-free variant). No mixing selectivity, mass transfer or solids. No uncertainty. Not an open tool. Copelli notes it fails for strongly intensified processes. **Must be cited and built on.** |
 | **Dynochem** thermal-risk workflow (Mettler-Toledo webinar) | "What-if" scenarios: cooling failure, *mixing failure*, fouling, dosing disruption; UA utility | **Medium–high** on capability | Commercial and closed; manual per process and scenario; no automated scan across scales; no uncertainty; no critical-scale output; no published validation benchmark |
-| **Brorens et al. 2025** (*Biotechnol. Bioeng.*) | Timescale analysis + Monte Carlo across bioreactor scales | **Medium** on method | Bioreactors only (cultivated meat); no reaction selectivity or thermal runaway |
+| **Brorens et al. 2026** (*Biotechnol. Bioeng.*) | Timescale analysis + Monte Carlo across bioreactor scales | **Medium** on method | Bioreactors only (cultivated meat); no reaction selectivity or thermal runaway |
 | **Hybrid mechanistic + deep transfer learning** (*Nature Comms* 2025, s41467-025-63982-2) | ML-assisted lab-to-pilot scale-up of a complex reaction system | Low–medium | Data-hungry; one system (FCC / fluidised bed); no failure-mode screening |
 | **Thermal risk in batch reactors: runaway framework** (Monte Carlo, conditional on cooling failure) | Probabilistic runaway risk | Low–medium | Thermal only; plant-wide accident risk, not scale-up screening |
 | **READPERT** and 1990s reactor expert systems | Rule-based reactor *selection* at early design | Low | Selection, not scale-up failure prediction |
@@ -181,14 +185,14 @@ A separate search on uncertainty quantification explicitly found **no source** t
 4. **Correlation validity range.** Stirred-tank correlations hold only within certain geometry and Reynolds-number ranges, so the tool must flag when it extrapolates.
 
 ### Limits of this check
-- Done with general web search, **not** Scopus / Web of Science / Google Scholar citation tracing. Before submission, run a structured database search (university library access) with terms like "scale-up" AND ("regime analysis" OR "characteristic time" OR "Damköhler") AND ("stirred tank" OR "batch reactor") AND ("safety" OR "selectivity"), and check papers citing Maestri/Rota and Brorens 2025.
+- Done with general web search, **not** Scopus / Web of Science / Google Scholar citation tracing. Before submission, run a structured database search (university library access) with terms like "scale-up" AND ("regime analysis" OR "characteristic time" OR "Damköhler") AND ("stirred tank" OR "batch reactor") AND ("safety" OR "selectivity"), and check papers citing Maestri/Rota and Brorens 2026.
 - Several overlaps were judged from abstracts only. Read Maestri/Rota Part I & II and the Dynochem thermal-risk material in full.
 
 ---
 
 ## References (seen in this review)
 
-- Brorens et al., "Comparative Analysis of Bioreactor Design and Scale-Up for Cultivated Meat Using Monte Carlo-Based Timescale Modeling," *Biotechnol. Bioeng.* (2025). https://analyticalsciencejournals.onlinelibrary.wiley.com/doi/10.1002/bit.70308
+- Brorens, Ottens & Haringa, "Comparative Analysis of Bioreactor Design and Scale-Up for Cultivated Meat Using Monte Carlo-Based Timescale Modeling," *Biotechnol. Bioeng.* (online 14 July 2026; year corrected 2026-12-06 from Crossref). https://analyticalsciencejournals.onlinelibrary.wiley.com/doi/10.1002/bit.70308
 - Nienow, "Scale-Up, Stirred Tank Reactors." https://www.researchgate.net/publication/229946983_Scale-Up_Stirred_Tank_Reactors
 - "Rules of Thumb: Scale-up," *The Chemical Engineer*. https://www.thechemicalengineer.com/features/rules-of-thumb-scale-up/
 - CHO fed-batch scale-up study (2025). https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12908111/

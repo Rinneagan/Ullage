@@ -122,8 +122,8 @@ F5 selectivity is not monotonic in E (see `cases/verschuren_bourne3/SOURCE.md`, 
 |---|---|---|---|
 | van't Riet kLa, coalescing | 0.026 (P/V)^0.4 v_s^0.5 | [K13] Eq. 3, quoting van't Riet (1979); same constants in the biosteam aeration module | cross-checked |
 | van't Riet kLa, non-coalescing | 0.002 (P/V)^0.7 v_s^0.2 | [K13] Eq. 4; [K13] notes the P/V exponent for non-coalescing liquids varies widely between studies | cross-checked |
-| van't Riet validity range | none set | original (Ind. Eng. Chem. Process Des. Dev. 18 (1979) 357) not read | TODO-verify |
-| Zwietering N_js form and exponents | S ν^0.1 (gΔρ/ρ_L)^0.45 X^0.13 d_p^0.2 D^-0.85 | as widely quoted; original (Chem. Eng. Sci. 8 (1958) 244) and the open review by Aida et al. (2023) not reachable | TODO-verify |
+| van't Riet validity range | none set | original (Ind. Eng. Chem. Process Des. Dev. 18 (3) (1979) 357–364, doi:10.1021/i260071a001; citation checked 2026-12-06, closed access) not read | TODO-verify |
+| Zwietering N_js form and exponents | S ν^0.1 (gΔρ/ρ_L)^0.45 X^0.13 d_p^0.2 D^-0.85 | as widely quoted; original (Chem. Eng. Sci. 8 (3–4) (1958) 244–253, doi:10.1016/0009-2509(58)85031-9; closed access) and the open review by Aida et al. (2023) not reachable | TODO-verify |
 | Zwietering S | no default; user input `impeller.S_js` | depends on impeller, D/T and clearance | user input |
 
 F6 uses ungassed P/V; sparging lowers the power (by an amount that depends on the impeller and gas rate), so
