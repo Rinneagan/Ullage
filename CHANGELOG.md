@@ -29,6 +29,15 @@ Version numbers follow the roadmap stages in `docs/architecture.md`. Dates are c
 - `paper/scripts/`: Monte Carlo runs for RQ3 (500 samples per case, saved to `paper/results/`), a bootstrap
   summary of their stability, the sensitivity of the critical scales to the project-default limits, and the
   paper figures (`pip install -e .[paper]` for matplotlib). Library code unchanged.
+- References checked against Crossref and publisher records and corrected. RQ4 reworded to the industrial
+  cross-check actually made (Ullage against Hovione's DynoChem prediction); the AbbVie and GSK cases could not
+  be traced to a publication.
+- Read Fournier et al. (1996b), Maestri et al. (2009b) and Bourne (2003). Part II of the Fournier paper does
+  not explain the dilute-acid scale effect and labels the two 20 L runs the other way round (noted in the
+  case). The mesomixing time of Bourne (2003) depends on feed rate, so the large-feed hypothesis needs the
+  unstated feed times; F4's suggested extension is now a feed-rate criterion. Discussion 4.1 cites the
+  constant-P/V scale-up results Bourne reviews (Bourne & Dell'Ava 1987; Bourne & Yu 1994), which split by
+  feed position as the two RQ1 cases do.
 
 ## 0.3.0 (2026-12-05)
 

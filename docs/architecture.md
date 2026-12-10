@@ -379,7 +379,9 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 > Dell'Ava & Bourne (1987, *Chem. Eng. Res. Des.*, "Micro- and macro-mixing in stirred tank reactors of
 > different sizes"). Both are known only from search abstracts so far. The paper must state that
 > RQ1 is validated on one data set until one of these is added. (Done with Fournier et al.; Bourne & Dell'Ava, CHERD 65 (1987) 180–186,
-> is still unread.)
+> is still unread. *2026-12-10:* Bourne's 2003 review reports its results and those of Bourne & Yu (1994, the
+> third Bourne reaction at 2.3, 19 and 71 L) but not every input needed to model them; both are cited from the
+> review in the paper's Discussion.)
 >
 > **v0.4, Morton case (2026-12-03):** `cases/morton_y96/` reconstructs the 1998 Morton Yellow 96 runaway
 > from the CSB report and public-meeting transcript. No kinetic model is published, so the rate constant is

@@ -136,7 +136,7 @@ Across the literature and tools reviewed:
 ---
 
 ## 7. Next reading (priority order)
-1. Bourne 2003, *OPR&D* 7(4) 471–508: mixing and selectivity
+1. ~~Bourne 2003, *OPR&D* 7(4) 471–508: mixing and selectivity~~ Read 2026-12-10; cited in the paper's Discussion (Sections 4.1, 4.2).
 2. Stoessel, *Thermal Safety of Chemical Processes*: criticality classes, MTSR, TMRad
 3. CSB T2 Laboratories final report (full PDF): extract chemistry and kinetic data for validation
 4. Sweere et al. 1987: regime analysis method
@@ -186,7 +186,7 @@ A separate search on uncertainty quantification explicitly found **no source** t
 
 ### Limits of this check
 - Done with general web search, **not** Scopus / Web of Science / Google Scholar citation tracing. Before submission, run a structured database search (university library access) with terms like "scale-up" AND ("regime analysis" OR "characteristic time" OR "Damköhler") AND ("stirred tank" OR "batch reactor") AND ("safety" OR "selectivity"), and check papers citing Maestri/Rota and Brorens 2026.
-- Several overlaps were judged from abstracts only. Read Maestri/Rota Part I & II and the Dynochem thermal-risk material in full.
+- Several overlaps were judged from abstracts only. Read Maestri/Rota Part I & II and the Dynochem thermal-risk material in full. *Update 2026-12-10:* Part II (doi:10.1021/ie800466n) read. It scales the dosing time from an RC1 to a 9 m³ reactor for one thermal criterion (accumulation and peak temperature), checks ±5–10 % input uncertainty, and treats mixing only as a check on the liquid–liquid regime; the overlap judgement stands. Part I is still read from its abstract.
 
 ---
 

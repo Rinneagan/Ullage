@@ -84,11 +84,12 @@ Np moves these by at most 1.4 K and C by about 2 K. Every variant keeps the Mort
 ### Feed-zone mixing (v0.2): `correlations/mixing.py`, `micromixing.py` (2026-12-03)
 
 Sources: [V01] Verschuren, PhD thesis, TU Eindhoven (2001), doi:10.6100/IR547715, printed pages; [J15] Jasińska,
-*Chem. Process Eng.* 36 (2015) 171–208, doi:10.1515/cpe-2015-0013. Both were read in full text.
+*Chem. Process Eng.* 36 (2015) 171–208, doi:10.1515/cpe-2015-0013. Both were read in full text. Added 2026-12-10:
+[B03] Bourne, *Org. Process Res. Dev.* 7 (2003) 471–508, doi:10.1021/op020074q, read in full.
 
 | Item | In code | Sources | Status |
 |---|---|---|---|
-| Engulfment rate | E = **0.058**·(ε/ν)^½, valid for Sc < 4000 | [J15 Eqs. 53–54 and text]; [V01 ch. 2 Eq. 2, ch. 6 Eq. 2]; both cite Bałdyga & Bourne (1989) | **cross-checked**. Primary source (Bałdyga & Bourne, *Chem. Eng. J.* 42 (1989) 83) not read |
+| Engulfment rate | E = **0.058**·(ε/ν)^½, valid for Sc < 4000 | [J15 Eqs. 53–54 and text]; [V01 ch. 2 Eq. 2, ch. 6 Eq. 2]; both cite Bałdyga & Bourne (1989); [B03 Eqs. 4.4–4.5] gives the same, t_E = 1/E = 17 (ν/ε)^½. Fournier et al. (1996b) fitted 17.89 (ν/ε)^½ to their iodide–iodate data with ε = 4ε̄, against 1/0.058 = 17.24 | **cross-checked**. Primary source (Bałdyga & Bourne, *Chem. Eng. J.* 42 (1989) 83) not read |
 | E-model equations | dV/dt = E·V(1 − X), dc/dt = E(1 − X)(⟨c⟩ − c) + R | [J15]; [V01 ch. 2 Eqs. 1–3 and 10–11, pp. 16–18: bulk constant for one circulation, elements of the volume fed in one t_c]. Verschuren limits self-engulfment by the dispersed plume volume (his mesomixing model); Ullage uses the bulk volume | **cross-checked**. The semibatch bookkeeping (feed groups, excess rate only, Richardson extrapolation) is Ullage's own; see `micromixing.py` |
 | Circulation number, Rushton | N_c = 2.1 (flow number 0.7 × circulation ratio 3) | [V01 ch. 2 p. 18, Eqs. 11–13, quoting Schoenmakers 1998]. Flow number: Grenville et al. (2017) [G17] Table 1 gives 0.65 | flow number cross-checked; circulation ratio 3 TODO-verify (one source). The validation results do not depend on it (see the dependency audit below) |
 | Circulation number, retreat curve | N_c = 0.4 | [V01 ch. 6 p. 123]: from LDV just above the impeller | TODO-verify (one measurement, one vessel) |

@@ -27,7 +27,8 @@ screen predict how micromixing selectivity changes with scale, within experiment
 | Key | Source | Used for |
 |---|---|---|
 | [F96] | M.-C. Fournier, L. Falk, J. Villermaux, "A new parallel competing reaction system for assessing micromixing efficiency — experimental approach", *Chem. Eng. Sci.* 51 (22) (1996) 5053–5064, doi:10.1016/0009-2509(96)00270-9 (resolves at doi.org; the PII printed on the first page, S0009-2509(96)00270-9, does not). Copyrighted; not in the repository. | Kinetics (Eqs. 7–9), definitions (Eqs. 13–18, 26), tanks (Table 6, Fig. 2), runs (Tables 4–5), local dissipation (p.5060, Table 7), measured X_S (Figs. 3, 4, 8–12) |
-| [F96b] | M.-C. Fournier, L. Falk, J. Villermaux, "A new parallel competing reaction system for assessing micromixing efficiency — determination of micromixing time by a simple mixing model", *Chem. Eng. Sci.* 51 (23) (1996) 5187–5192, doi:10.1016/S0009-2509(96)00340-5 (pages from the volume 51 list of contents; DOI from [B18]'s reference list, checked at doi.org). | Not read. By its title it fits a micromixing time to these data with a simple mixing model; listed so the comparison here is not mistaken for theirs |
+| [F96b] | M.-C. Fournier, L. Falk, J. Villermaux, "A new parallel competing reaction system for assessing micromixing efficiency — determination of micromixing time by a simple mixing model", *Chem. Eng. Sci.* 51 (23) (1996) 5187–5192, doi:10.1016/S0009-2509(96)00340-5 (pages from the volume 51 list of contents; DOI from [B18]'s reference list, checked at doi.org). | Read 2026-12-10 (copyrighted; not in the repository). Fits an incorporation model to runs 1, 5, 6, 7, 9 and 10 point by point, a micromixing time for each measured X_S, with φ = 4 for this feed point; correlates the fitted times as t_m = 17.89 (ν/ε)^0.5 with ε = 4ε̄ (Eqs. 31–32), close to the 17.24 of the E-model used here, and concludes that t_m does not depend on tank size. Says nothing about feed volume or feed time. Ullage fits nothing; the comparison here is not theirs |
+| [B03] | J. R. Bourne, "Mixing and the selectivity of chemical reactions", *Org. Process Res. Dev.* 7 (4) (2003) 471–508, doi:10.1021/op020074q. Read in full; copyrighted, not in the repository. | Mesomixing time constant (Eqs. 4.9–4.10), used only to examine the dilute-acid hypothesis (section 2) |
 | [B18] | C. Baqueiro, N. Ibaseta, P. Guichardon, L. Falk, "Influence of reagents choice (buffer, acid and inert salt) on triiodide production in the Villermaux–Dushman method applied to a stirred vessel", *Chem. Eng. Res. Des.* 136 (2018) 25–31, doi:10.1016/j.cherd.2018.04.017. Read as the accepted manuscript (HAL hal-01771934, open access); page numbers are the manuscript's. | Second dissociation of H₂SO₄, pKa 1.99, and the free-proton estimate (p.5, Eq. A5); measured effect of acid choice and of ionic strength on iodine production (pp.5–7); that the Dushman kinetics used with this method are disputed (p.10, citing Bourne 2008, Kölbl 2008, Kölbl et al. 2013) |
 
 ## Data in `study.yaml` and `analyse.py`
@@ -90,7 +91,13 @@ difference between two plots of the same experiments (Fig. 3, 35 s against Fig. 
 
 No erratum for [F96] or [F96b] was found: the corrigendum and the two errata in issue 23 of volume 51 concern
 other papers (Keil; Zerfa & Brooks; Joly-Vuillemin et al.). The volume contents also list one erratum in issue
-24 (p. 5363) whose subject could not be read from the contents page; it has not been checked.
+24 (p. 5363) whose subject could not be read from the contents page; it has not been checked. [F96b] carries no erratum notice.
+
+- **[F96b] labels the two 20 L runs the other way round.** Its Table 1 gives run 9 as the 0.02 mol/L acid and
+  run 10 as the 4 mol/L acid (both 16 L); [F96] Table 5 gives the reverse. This case keeps [F96]'s labels; the
+  magnitudes in [F96] Fig. 12 agree with them (the 4 mol/L series lies near run 1, the 0.02 mol/L one near zero). The
+  conditions otherwise agree, except C_H₂BO₃⁻ for runs 5–7: 5.66 × 10⁻² in [F96b] against 5.6 × 10⁻² in [F96]
+  (Y_ST 0.712 against 0.714); [F96] is used.
 
 - **Run 1 is plotted twice with different values.** Fig. 8 (filled circles) lies 0.04–0.075 above Fig. 11
   (crosses) at the same speed. Fig. 11 agrees within 0.01 with the 35 s series of Fig. 3 at the same speeds, and
@@ -175,7 +182,14 @@ half that of the 20 L tank). *Post hoc hypothesis, not tested:* the large, dilut
 1 L tank are mesomixing-limited (the feed plume is not dispersed before it reacts), which F4 does not see,
 because F4 compares only the feed time with the circulation time and the feed times of these runs are not
 stated. The critical feed times of [F96 Figs. 3, 4] were measured for unstated chemistry, which for Fig. 3
-matches the 1 mL feed of run 1 (above). The companion paper [F96b], unread, may address this.
+matches the 1 mL feed of run 1 (above). The companion paper [F96b] does not address it (see its entry under Sources).
+
+The standard mesomixing time constant does not decide it either. Bourne's eddy-disintegration time
+t_S ≈ 2(Λ_C²/ε)^(1/3), Λ_C = (Q_B/πu)^(1/2) [B03 Eqs. 4.9–4.10] depends on the feed rate, not on the fraction of
+the charge fed. At equal ε̄ (N₂₀ = 0.530 N₁, same φ) and u proportional to the tip speed (u₂₀/u₁ = 1.374),
+t_S(run 7)/t_S(run 10) = [(20 mL/t₁)/(36 mL/t₂₀) · 1.374]^(1/3): 0.96 with the feed times assumed here (216 s,
+250 s) and 1.58 at the critical feed times (35 s, 180 s). Twice as slow mesomixing in run 7 needs a 1 L feed
+time about a tenth (0.095) of the 20 L one. Without the feed times the hypothesis cannot be tested.
 
 This complements the Bourne case: there the feed enters at the surface and spends part of a circulation in the
 low-dissipation bulk, so selectivity falls at constant P/V; here it enters in the impeller discharge, the feed

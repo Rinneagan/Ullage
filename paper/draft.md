@@ -60,8 +60,11 @@ than the reaction the vessel must mix (Cleaver, *The Chemical Engineer*). Stoess
 criticality classes rank the thermal risk of a process from four temperatures (Stoessel 2020). For a fast
 competing feed, the engulfment model of Bałdyga and Bourne (1989) predicts the product distribution from the
 local dissipation, and Verschuren (2001) followed a fed element along its path through a stirred tank. For
-exothermic semibatch reactors, boundary and temperature diagrams give a safe and productive scale-up
-procedure (Maestri et al. 2009) **[check: cited from the abstract; read in full]**. Commercial packages such as
+exothermic semibatch reactors, Maestri et al. (2009a, 2009b) use boundary and temperature diagrams to choose a
+dosing time that keeps accumulation low and the peak temperature below a limit, scale it from the reaction
+calorimeter to the plant, and check it against a 5–10 % uncertainty in each input; mixing enters only as a check
+that the liquid–liquid reaction stays in the slow regime. For a nitration taken from a 1.2 L calorimeter to a
+9 m³ reactor the dosing time rose from 11 to 66 min (Maestri et al. 2009b). Commercial packages such as
 DynoChem and VisiMix implement many of these calculations for a process model built by a specialist.
 Timescale analysis has been combined with Monte Carlo sampling to compare bioreactor designs across scales
 (Brorens et al. 2026).
@@ -476,6 +479,14 @@ differ in reaction, laboratory, measurement and feed position, and the same mode
 gets the direction of both. The practical lesson is the familiar one: where the feed enters decides whether
 constant P/V preserves selectivity. A screen that uses one dissipation ratio for the feed zone predicts no
 change at constant P/V whatever the feed position: right for the discharge feed, wrong for the surface feed.
+The scale-up experiments reviewed by Bourne (2003) show the same split. At constant P/V, a feed into the
+discharge stream preserved the product distribution of the reaction used in the Bourne case in 2.3, 19 and 71 L
+tanks (Bourne & Yu 1994), and a feed near the eye of the circulation loop, where the fluid moves slowly, gave
+the same yield in 2.5 and 65 L tanks within 0.003 at three of four speeds (Bourne & Dell'Ava 1987). Where the
+fed fluid travels towards the impeller through rising dissipation, the side product rose with scale: from 0.140
+to 0.196 between 2.5 and 65 L (Bourne & Dell'Ava 1987), and from 0.103 to 0.114 between 2.3 and 71 L (Bourne &
+Yu 1994). Bourne explains this as the reaction zone shrinking relative to the vessel at constant P/V, the effect
+that F5 follows along the path of the fed element.
 
 **F4 as a limit.** The 80-circulation-time rule never accepted a feed time that the data showed to be too
 short; the measured feed-time effects vanished between 13 and 59 circulation times. As a screening limit it
@@ -499,10 +510,17 @@ effect at constant P/V of −0.03 to −0.12 in the segregation index, which Ull
 fed 2.3 % of the charge as acid, ten times the fraction of the 20 L run and twenty times that of the
 concentrated-acid runs. A plausible explanation is mesomixing of the larger feed in the smaller tank, which
 the E-model does not include and F4 cannot see, since it compares only the feed time with the circulation
-time. This is a hypothesis fitted to one pair of runs, and the companion paper by the same authors, which
-fits a micromixing model to these data (Fournier et al. 1996b), has not yet been read **[check]**. Until it
-is tested, the RQ1 result holds for feeds of about 0.1–0.2 % of the batch, not for feeds of a few per cent.
-A feed-volume criterion for F4 is an obvious extension.
+time. This is a hypothesis fitted to one pair of runs. The companion paper by the same authors does not
+settle it: it fits an incorporation model to each measured point, correlates the fitted micromixing times with
+the mean dissipation alone, concludes that they do not depend on the tank size, and does not discuss the feed
+volume (Fournier et al. 1996b). The usual mesomixing time does not settle it either without more data. The time
+for the feed plume to break up, t_S ≈ 2(Λ_C²/ε)^(1/3) with Λ_C = (Q_B/πu)^(1/2) (Bourne 2003, Eqs. 4.9–4.10),
+depends on the feed rate Q_B and the local velocity u, not on the fraction of the charge fed. Taking u
+proportional to the tip speed, at equal ε̄ it is 4 % shorter in run 7 than in run 10 with the feed times assumed
+here (216 and 250 s), and 1.6 times longer if each tank was fed at its critical feed time (35 and 180 s); the
+feed times of these runs are not stated. Until it is tested, the RQ1 result holds for feeds of about 0.1–0.2 %
+of the batch, not for feeds of a few per cent. A feed-rate criterion for F4 based on t_S is an obvious
+extension.
 
 **Feed-time effects.** The E-model does not reproduce the feed-time dependence measured at 19 L between 23 and
 98 circulation times; F4 flags such conditions instead of predicting them.
@@ -512,7 +530,9 @@ A feed-volume criterion for F4 is an obvious extension.
 The Monte Carlo runs confirm what the verification log predicted: the critical scale is most sensitive to the
 inputs with the weakest sources. For heat removal that is the jacket heat-transfer constant (S₁ 0.97 for the
 Bourne F1 scale), for the calibrated or assumed kinetics the rate constant (0.78 for Morton, 0.89 for the open
-T2 reconstruction), and for feed-zone mixing the circulating flow and the engulfment rate. Two results matter
+T2 reconstruction), and for feed-zone mixing the circulating flow and the engulfment rate. In a thermal
+scale-up Maestri et al. (2009b) likewise found a kinetic input limiting: of the inputs they perturbed, only the
+activation energy could not take a 10 % uncertainty (its limit was 5.5 %). Two results matter
 for use. First, a verdict can be robust while its critical scale is not: F5 fails just above the lab in nine
 samples out of ten, and any fail limit from 2 to 5 points keeps its critical scale between 10 and 22 L, but the
 F4 critical scale spans 218 L to 3.22 m³ between the 5th and 95th percentiles. Second, small samples mislead: at
@@ -626,6 +646,13 @@ publisher's or repository's record on 2026-12-06. **[check]** marks what is stil
 - Baqueiro, C., Ibaseta, N., Guichardon, P., Falk, L. (2018). Influence of reagents choice (buffer, acid and
   inert salt) on triiodide production in the Villermaux–Dushman method applied to a stirred vessel. *Chem.
   Eng. Res. Des.* 136, 25–31. doi:10.1016/j.cherd.2018.04.017
+- Bourne, J. R. (2003). Mixing and the selectivity of chemical reactions. *Org. Process Res. Dev.* 7 (4),
+  471–508. doi:10.1021/op020074q
+- Bourne, J. R., Dell'Ava, P. (1987). Micro- and macro-mixing in stirred tank reactors of different sizes.
+  *Chem. Eng. Res. Des.* 65, 180–186. No DOI. Not read; results as reported by Bourne (2003), Tables 11–12.
+- Bourne, J. R., Yu, S. (1994). Investigation of micromixing in stirred tank reactors using parallel
+  reactions. *Ind. Eng. Chem. Res.* 33 (1), 41–55. doi:10.1021/ie00025a007. Not read; results as reported by
+  Bourne (2003), Section 7.2 and Table 13.
 - Brorens, P. J. T., Ottens, M., Haringa, C. (2026). Comparative analysis of bioreactor design and scale-up
   for cultivated meat using Monte Carlo-based timescale modeling. *Biotechnol. Bioeng.*, published online 14
   July 2026. doi:10.1002/bit.70308 **[check: volume and pages once issued]**
@@ -649,9 +676,13 @@ publisher's or repository's record on 2026-12-06. **[check]** marks what is stil
   Institute of Technology. Not read; used as given in Perry's 9th ed.
 - Jasińska, M. (2015). Test reactions to study efficiency of mixing. *Chem. Process Eng.* 36 (2), 171–208.
   doi:10.1515/cpe-2015-0013
-- Maestri, F., Copelli, S., Rota, R., Gigante, L., Lunghi, A., Cardillo, P. (2009). Simple procedure for
+- Maestri, F., Copelli, S., Rota, R., Gigante, L., Lunghi, A., Cardillo, P. (2009a). Simple procedure for
   optimally scaling-up fine chemical processes. I. Practical tools. *Ind. Eng. Chem. Res.* 48 (3), 1307–1315.
-  doi:10.1021/ie800465d **[check: cited from its abstract; the open repository copy is behind a bot check]**
+  doi:10.1021/ie800465d **[check: cited from its abstract and from Part II's account of it; the open repository
+  copy is behind a bot check]**
+- Maestri, F., Copelli, S., Rota, R., Gigante, L., Lunghi, A., Cardillo, P. (2009b). Simple procedure for
+  optimal scale-up of fine chemical processes. II. Nitration of 4-chlorobenzotrifluoride. *Ind. Eng. Chem.
+  Res.* 48 (3), 1316–1324. doi:10.1021/ie800466n
 - Pereira, M. C. C. (2021). *Reaction Calorimetry and Thermodynamic & Kinetic Modelling Towards a faster
   Chemistry Development.* MSc thesis, Instituto Superior Técnico, Universidade de Lisboa.
 - Plischke, E., Borgonovo, E., Smith, C. L. (2013). Global sensitivity measures from given data. *Eur. J.
@@ -678,13 +709,15 @@ What only the author can supply is listed in `paper/author-tasks.md`.
 
 - **RQ4.** Reworded on 2026-12-09 to the industrial cross-check actually made (author's decision). If a
   published industrial failure with kinetics, geometry and outcome turns up, add it as a case (Section 4.4).
-- **RQ1, Fournier Part II.** Fournier et al. (1996b) fits a micromixing model to the same data; read it before
-  submission, since it may explain the dilute-acid runs and the run 7 / run 10 scale effect (Section 4.2). The
-  erratum on p. 5363 of the same volume is unidentified. Bourne & Dell'Ava (1987, Chem. Eng. Res. Des. 65,
-  180–186; full text not open) remains unread. Values were read from figures of a copyrighted paper; the PDF is
-  not in the repository.
+- **RQ1, large feeds.** Fournier et al. (1996b), read on 2026-12-10, does not explain the run 7 / run 10 scale
+  effect, and neither paper states the feed times that would test the mesomixing hypothesis (Section 4.2). The
+  erratum on p. 5363 of the same volume is unidentified. Bourne & Dell'Ava (1987) and Bourne & Yu (1994) are
+  cited from Bourne's (2003) review, which gives their results but not every input needed to model them; read
+  in full, either could become a third RQ1 data set (Bourne & Yu use the reaction of the Bourne case at 2.3, 19
+  and 71 L). Values were read from figures of copyrighted papers; the PDFs are not in the repository.
 - **Prior-work search.** The novelty statement in the Introduction rests on general web searches. Run a
-  structured database search (Scopus or Web of Science) and read Maestri et al. (2009) Parts I and II in full.
+  structured database search (Scopus or Web of Science) and read Maestri et al. (2009a), Part I, in full (Part
+  II has been read).
 - **References.** Resolve every **[check]** in the reference list against the publication itself, and choose
   the journal's reference style.
 - **Release for submission.** The paper scripts (`paper/scripts/`) were added after the v0.3.0 tag; the library
