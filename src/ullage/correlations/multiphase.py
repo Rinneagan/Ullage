@@ -11,8 +11,14 @@ fit has not been checked (TODO-verify).
 Just-suspended speed, Zwietering (1958), Chem. Eng. Sci. 8, 244–253:
     N_js = S ν^0.1 (g Δρ/ρ_L)^0.45 X^0.13 d_p^0.2 D^-0.85      [rev/s]
 with X the solids loading in kg solid per 100 kg liquid, d_p and D in m, ν in m²/s. S depends on the
-impeller type and the geometry (D/T, clearance) and has no default here: the user supplies it. The form
-and exponents are as widely quoted; the original was not read (TODO-verify).
+impeller type and the geometry (D/T, clearance) and has no default here: the user supplies it. Form and
+exponents checked against the original (Eqs. 5-7; read 2026-12-10): n D^0.85 = K (T/D)^a x^0.20 B^0.13
+ν^0.10 (g Δζ/ζ_L)^0.45 at fixed T/C, so S = K (T/D)^a, with B in kg solid per 100 kg liquid. Fitted in fully
+baffled vessels of 0.154-0.60 m (2.9-170 L), T/D 1.5-6, T/C 1-7, Re above 3000, B 0.5-20, particles
+125-850 µm, ν 0.39-11.1 mm²/s, Δρ 720-1810 kg/m³; criterion: no particle at rest on the bottom for more than
+1-2 s; deviations rarely above 10 %. Plant vessels lie outside the fitted range of the dimensionless sizes,
+which Zwietering himself extrapolates. At constant geometry it gives P/V ∝ D^-0.55 for suspension, so
+constant P/V is conservative.
 Record: docs/verification.md.
 """
 
@@ -45,8 +51,10 @@ def kla(P_per_V: float, v_s: float, coalescing: bool = True) -> float:
 @correlation(
     "just_suspended_speed",
     source="Zwietering (1958) Chem. Eng. Sci. 8, 244",
+    status="verified",
     notes="N_js = S nu^0.1 (g drho/rho_L)^0.45 X^0.13 d_p^0.2 D^-0.85; X in kg solid per 100 kg liquid; "
-    "S geometry-specific, supplied by the user. Original not read (TODO-verify).",
+    "S geometry-specific, supplied by the user. Checked against the original, Eqs. 5-7; fitted at 2.9-170 L, "
+    "T/D 1.5-6, Re > 3000.",
 )
 def just_suspended_speed(S: float, nu: float, rho_s: float, rho_l: float, X: float, d_p: float, D: float) -> float:
     """Zwietering just-suspended speed in rev/s. Returns 0 for particles not denser than the liquid."""

@@ -60,11 +60,13 @@ than the reaction the vessel must mix (Cleaver, *The Chemical Engineer*). Stoess
 criticality classes rank the thermal risk of a process from four temperatures (Stoessel 2020). For a fast
 competing feed, the engulfment model of Bałdyga and Bourne (1989) predicts the product distribution from the
 local dissipation, and Verschuren (2001) followed a fed element along its path through a stirred tank. For
-exothermic semibatch reactors, Maestri et al. (2009a, 2009b) use boundary and temperature diagrams to choose a
-dosing time that keeps accumulation low and the peak temperature below a limit, scale it from the reaction
-calorimeter to the plant, and check it against a 5–10 % uncertainty in each input; mixing enters only as a check
-that the liquid–liquid reaction stays in the slow regime. For a nitration taken from a 1.2 L calorimeter to a
-9 m³ reactor the dosing time rose from 11 to 66 min (Maestri et al. 2009b). Commercial packages such as
+exothermic semibatch reactors, Maestri et al. (2009a) use boundary and temperature diagrams to find the shortest
+dosing time that keeps accumulation low and the peak temperature below a maximum allowable temperature, repeat
+the calculation with the plant's cooling capacity to scale it up, and check the result against a relative
+uncertainty in each input, one input at a time. The reaction mass is assumed perfectly macromixed; stirring
+enters only in the calorimeter tests that establish the slow regime of a liquid–liquid reaction. For a
+nitration taken from a 1.2 L calorimeter to a 9 m³ reactor the dosing time rose from 11 to 66 min, and the
+result held for a 5 % uncertainty in each input (Maestri et al. 2009b). Commercial packages such as
 DynoChem and VisiMix implement many of these calculations for a process model built by a specialist.
 Timescale analysis has been combined with Monte Carlo sampling to compare bioreactor designs across scales
 (Brorens et al. 2026).
@@ -678,8 +680,7 @@ publisher's or repository's record on 2026-12-06. **[check]** marks what is stil
   doi:10.1515/cpe-2015-0013
 - Maestri, F., Copelli, S., Rota, R., Gigante, L., Lunghi, A., Cardillo, P. (2009a). Simple procedure for
   optimally scaling-up fine chemical processes. I. Practical tools. *Ind. Eng. Chem. Res.* 48 (3), 1307–1315.
-  doi:10.1021/ie800465d **[check: cited from its abstract and from Part II's account of it; the open repository
-  copy is behind a bot check]**
+  doi:10.1021/ie800465d
 - Maestri, F., Copelli, S., Rota, R., Gigante, L., Lunghi, A., Cardillo, P. (2009b). Simple procedure for
   optimal scale-up of fine chemical processes. II. Nitration of 4-chlorobenzotrifluoride. *Ind. Eng. Chem.
   Res.* 48 (3), 1316–1324. doi:10.1021/ie800466n
@@ -716,10 +717,10 @@ What only the author can supply is listed in `paper/author-tasks.md`.
   in full, either could become a third RQ1 data set (Bourne & Yu use the reaction of the Bourne case at 2.3, 19
   and 71 L). Values were read from figures of copyrighted papers; the PDFs are not in the repository.
 - **Prior-work search.** The novelty statement in the Introduction rests on general web searches. Run a
-  structured database search (Scopus or Web of Science) and read Maestri et al. (2009a), Part I, in full (Part
-  II has been read).
+  structured database search (Scopus or Web of Science). Maestri et al. (2009a, 2009b) have been read in full.
 - **References.** Resolve every **[check]** in the reference list against the publication itself, and choose
   the journal's reference style.
 - **Release for submission.** The paper scripts (`paper/scripts/`) were added after the v0.3.0 tag; the library
-  code they run is unchanged since that tag. Rerun every script, tag a release that contains them, and cite
+  code they run is unchanged since that tag apart from the verification status of one correlation (F7, not used
+  in the paper). Rerun every script, tag a release that contains them, and cite
   its DOI.

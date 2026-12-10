@@ -355,7 +355,8 @@ F3 macromixing             —                 OK                  t½ = 40 s �
 > geometry constant `impeller.S_js` supplied by the user (no default); fails below N_js, warns below 1.2 N_js.
 > `recipe.heat_up` (F9): lumped heat-up time of the initial charge, m c_p/UA · ln((T_m − T_0)/(T_m − T_p)),
 > against a user limit `max_time`; warns above 0.8 of it. None of the three has a validation case yet;
-> Zwietering's form and the van't Riet validity range are TODO-verify (docs/verification.md).
+> Zwietering's form and the van't Riet validity range are TODO-verify (docs/verification.md). *2026-12-10:* Zwietering's
+> original read; form and exponents verified, fitted range recorded in docs/verification.md.
 
 > **v0.4, second mixing data set for RQ1 (2026-12-05, later the same day): `cases/fournier_dushman/`.** The
 > user supplied Fournier, Falk & Villermaux (1996); values were read from its figures (the PDF is copyrighted

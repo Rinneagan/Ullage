@@ -38,6 +38,14 @@ Version numbers follow the roadmap stages in `docs/architecture.md`. Dates are c
   unstated feed times; F4's suggested extension is now a feed-rate criterion. Discussion 4.1 cites the
   constant-P/V scale-up results Bourne reviews (Bourne & Dell'Ava 1987; Bourne & Yu 1994), which split by
   feed position as the two RQ1 cases do.
+- Read Maestri et al. (2009a) Part I; the Introduction now describes the method from the full text and its
+  last [check] is gone. The literature review's claim that it has no uncertainty treatment is corrected (it
+  checks each input at ±ε, one at a time).
+
+### Verification
+- Read Zwietering (1958). The F7 just-suspended-speed correlation matches the original's Eq. 5 in form,
+  exponents and units; status set to verified in the registry and `docs/correlations.md`, and the fitted range
+  (2.9–170 L, T/D 1.5–6, Re > 3000) recorded in `docs/verification.md`. Metadata only: results unchanged.
 
 ## 0.3.0 (2026-12-05)
 
