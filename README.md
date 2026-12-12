@@ -54,7 +54,7 @@ Opens in your browser at http://localhost:8501. First time? A welcome pop-up and
 page walk you through a first run; every page has a **Page guide** button. Pages (top bar):
 - **Start here:** four-step first run, where to find what, colour key, glossary
 - **Overview:** critical scale per failure mode, a colour map of verdicts from lab to plant, and your actual vessels (if listed)
-- **Reactor simulator:** an animated, to-scale drawing of the reactor at any scale (impeller, jacket, liquid level and temperature, feed, boiling), with live gauges and batch charts
+- **Reactor simulator:** a 3-D model of the reactor at any scale (shell and heads, jacket, baffles, the chosen impeller, drive, feed pipe, legs) that replays the batch: the agitator turns, the liquid rises and takes the batch temperature's colour, the jacket the coolant's, feed drops fall and bubbles rise when it boils. Turn and zoom it, cut it in section or make it see-through; live gauges and batch charts alongside; OBJ/STL downloads in millimetres for Fusion or other CAD
 - **Scale-up charts:** heat removal, mixing, accumulation and process conditions vs. vessel size
 - **Thermal safety:** the Stoessel temperature ladder across scales
 - **Uncertainty:** Monte Carlo ranges, probability of failure per vessel size and what drives each result

@@ -29,6 +29,7 @@ from ullage.web.model import (
 )
 from ullage.uncertainty import MonteCarloResult, run_monte_carlo, uncertain_inputs
 from ullage.web.notation import EQUATIONS, explain
+from ullage.web.equipment import build_equipment, drawn_levels, model_payload, spec_from_context, to_obj, to_stl
 from ullage.web.vessel import render_vessel
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -350,7 +351,7 @@ def page_overview() -> None:
 
 
 def page_simulator() -> None:
-    page_header("Reactor simulator", "The batch replayed inside the real vessel at each scale", "simulator")
+    page_header("Reactor simulator", "The batch replayed inside a 3-D model of the vessel at each scale", "simulator")
     scan = require_scan()
     if scan is None:
         return
@@ -367,7 +368,17 @@ def page_simulator() -> None:
     left, right = st.columns([3, 2], gap="medium")
     with left.container(border=True):
         theme = getattr(getattr(st.context, "theme", None), "type", None)
-        render_vessel(animation_frames(ctx), theme=theme)
+        spec = spec_from_context(ctx, format_volume(V))
+        model, obj, stl = _model3d_cached(spec)
+        frames = animation_frames(ctx)
+        render_vessel(frames, {**model, "level_z": drawn_levels(spec, frames["level"])}, theme=theme)
+        c1, c2, c3 = st.columns([3, 1, 1], vertical_alignment="center")
+        c1.caption("Open this vessel in CAD: millimetres, z up, without the liquid. In Fusion: Insert › Insert Mesh.")
+        base = f"ullage_{format_volume(V).replace(' ', '_').replace('³', '3')}"
+        c2.download_button("OBJ", obj, file_name=f"{base}.obj", mime="text/plain", icon=":material/download:",
+                           use_container_width=True, help="Wavefront OBJ, one named object per part")
+        c3.download_button("STL", stl, file_name=f"{base}.stl", mime="application/octet-stream",
+                           icon=":material/download:", use_container_width=True, help="Binary STL, one mesh")
     with right:
         with st.container(border=True):
             st.markdown("**Verdicts at this size**")
@@ -408,6 +419,14 @@ def page_simulator() -> None:
             m2.metric("Overall coefficient $U$", f"{ctx.U:.0f} W m⁻² K⁻¹")
     with st.container(border=True):
         st.plotly_chart(charts.batch_chart(ctx), use_container_width=True, theme="streamlit")
+
+
+@st.cache_data(show_spinner=False, max_entries=24)
+def _model3d_cached(spec) -> tuple[dict, str, bytes]:
+    """3-D meshes for the simulator drawing, plus the OBJ and STL exports of the same vessel."""
+    parts = build_equipment(spec, "full")
+    name = spec.label.replace(" ", "_").replace("³", "3")
+    return model_payload(spec), to_obj(parts, name), to_stl(parts, name)
 
 
 def page_scaleup() -> None:

@@ -47,10 +47,19 @@ def test_animation_frames_are_consistent(scan):
 
 
 def test_vessel_html_embeds_data(scan):
-    html = vessel_html(animation_frames(scan.contexts[1.0]))
-    assert "<svg" in html and "__DATA__" not in html and "requestAnimationFrame" in html
-    assert '"theme": "auto"' in html
-    assert '"theme": "light"' in vessel_html(animation_frames(scan.contexts[1.0]), theme="light")
+    from ullage.web.equipment import drawn_levels, model_payload, spec_from_context
+
+    ctx = scan.contexts[1.0]
+    frames = animation_frames(ctx)
+    spec = spec_from_context(ctx)
+    model = {**model_payload(spec), "level_z": drawn_levels(spec, frames["level"])}
+    html = vessel_html(frames, model)
+    assert "webgl2" in html and "__DATA__" not in html and "requestAnimationFrame" in html
+    assert '"theme": "auto"' in html and '"parts": [' in html and '"level_z": [' in html
+    assert '"theme": "light"' in vessel_html(frames, model, theme="light")
+    # the level rises with the fill and ends at the drawn level of the full batch
+    assert model["level_z"][-1] == pytest.approx(spec.level, abs=2e-3 * spec.T)
+    assert all(b >= a - 1e-9 for a, b in zip(model["level_z"], model["level_z"][1:]))
 
 
 def test_vessel_is_an_inline_component_not_an_iframe():

@@ -21,7 +21,7 @@ STEPS = [
 
 WHERE_TO_FIND = [
     ("Overview", "Which problems appear, and from what vessel size?", "Critical-scale cards, colour map, plain-language reasons"),
-    ("Reactor simulator", "What actually happens inside the reactor during the batch?", "Animated vessel, live gauges, temperature and heat charts"),
+    ("Reactor simulator", "What actually happens inside the reactor during the batch?", "3-D vessel replaying the batch, live gauges, temperature and heat charts, OBJ/STL for CAD"),
     ("Scale-up charts", "Why does it fail, and how close is it to failing?", "Each check plotted against vessel size, critical scale marked"),
     ("Thermal safety", "If cooling fails, could the batch run away?", "Stoessel temperature ladder and class per vessel"),
     ("Uncertainty", "How sure are these answers, and what matters most?", "Ranges for each critical scale, probability of failure, sensitivity"),
@@ -90,7 +90,14 @@ PAGE_HELP = {
         "**Why:** pick a vessel size to read each verdict in plain language."
     ),
     "simulator": (
-        "**Pick a vessel** at the top. The drawing is to scale (the person is 1.75 m tall).\n\n"
+        "**Pick a vessel** at the top. The 3-D model is to scale (the person is 1.75 m tall; the floor grid "
+        "spacing is shown under the model). Drag to turn it, scroll to zoom, shift-drag to move it, double-click to "
+        "reset. **Section** cuts away the front quarter (cut faces hatched), **Full** shows the closed vessel, "
+        "**See-through** makes the shell and jacket glass.\n\n"
+        "**What is drawn:** tank diameter, impeller type and diameter, speed, batch volume, wall thickness and "
+        "jacket height come from the screen. Heads, clearance, baffles, drive, nozzles and legs are drawn to "
+        "standard proportions; the liquid level is set so the drawn liquid holds the batch volume. OBJ and STL "
+        "(millimetres) open in Fusion or other CAD.\n\n"
         "**Animation:** liquid colour = batch temperature (blue cool → red hot); jacket colour = coolant. "
         "The level rises while feed is dosed; drops fall from the feed pipe; bubbles mean the batch is boiling. "
         "Use Pause and the timeline to stop at any moment.\n\n"

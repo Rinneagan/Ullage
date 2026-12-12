@@ -42,6 +42,18 @@ Version numbers follow the roadmap stages in `docs/architecture.md`. Dates are c
   last [check] is gone. The literature review's claim that it has no uncertainty treatment is corrected (it
   checks each input at ±ε, one at a time).
 
+### Web app
+- The **Reactor simulator** is now 3-D (`src/ullage/web/vessel.py`, `src/ullage/web/equipment.py`). The vessel
+  at each scale is a triangle-mesh model built from the screened geometry (T, D, impeller type, batch volume,
+  speed, wall thickness, jacket height), drawn with WebGL 2 in plain JavaScript (no new dependency). It replays
+  the batch as before: the agitator turns, the liquid rises during dosing and is coloured by the batch
+  temperature, the jacket by the coolant, feed drops fall (or a plume leaves a dip pipe) and bubbles rise when
+  the batch boils; the gauges are unchanged. Drag to turn, scroll to zoom; Section (cut faces hatched), Full and
+  See-through views. Heads, clearance, baffles, drive, nozzles and legs are drawn to standard proportions; the
+  drawn liquid holds the batch volume at every moment. OBJ (named parts) and binary STL downloads in
+  millimetres. Meshes are tested for closure, volume and the packed form sent to the browser
+  (`tests/test_equipment.py`). Screening results unchanged.
+
 ### Verification
 - Read Zwietering (1958). The F7 just-suspended-speed correlation matches the original's Eq. 5 in form,
   exponents and units; status set to verified in the registry and `docs/correlations.md`, and the fitted range
