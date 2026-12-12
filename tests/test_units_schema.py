@@ -79,3 +79,36 @@ def test_optional_quantity_may_be_left_blank():
     data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
     data["plant"]["vessel"]["jacket"]["T_coolant_max"] = None
     assert Study.model_validate(data).plant.vessel.jacket.T_coolant_max is None
+
+
+@pytest.mark.parametrize(
+    "path, bad, message",
+    [
+        (("recipe", "T_process"), "-500 degC", "absolute zero"),
+        (("recipe", "MTT"), "0 K", "absolute zero"),
+        (("recipe", "feed", "dosing_time"), "0 h", "longer than zero"),
+        (("recipe", "feed", "dosing_time"), "-1 h", "longer than zero"),
+        (("plant", "max_tip_speed"), "0 m/s", "greater than 0"),
+    ],
+)
+def test_impossible_values_are_rejected_at_the_input(path, bad, message):
+    # Regression: each of these passed validation and then crashed deep in the solvers
+    # (ZeroDivisionError, "f(a) and f(b) must have different signs", "max_step must be positive").
+    import yaml
+
+    data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    node = data
+    for key in path[:-1]:
+        node = node.setdefault(key, {})
+    node[path[-1]] = bad
+    with pytest.raises(ValidationError, match=message):
+        Study.model_validate(data)
+
+
+def test_rate_constant_must_be_positive():
+    import yaml
+
+    data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    data["recipe"]["reactions"][0]["k_ref"] = -1e-3
+    with pytest.raises(ValidationError, match="k_ref"):
+        Study.model_validate(data)

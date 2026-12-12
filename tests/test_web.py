@@ -185,6 +185,42 @@ def test_quick_edit_changes_result():
     assert first[0] == "No failure"  # F1: 6 h dosing removes the heat problem
 
 
+@pytest.mark.parametrize("value, field_named", [("0 h", "Dosing time"), ("40 banana", "Dosing time")])
+def test_bad_toolbar_value_names_the_field_and_does_not_crash(value, field_named):
+    # Regression: a dosing time of 0 crashed the page with ZeroDivisionError; other bad values
+    # printed a raw pydantic dump. Now the message names the input as the toolbar labels it.
+    at = _run_page("overview")
+    next(t for t in at.text_input if t.label == "Dosing time").set_value(value)
+    next(b for b in at.button if b.label == "Run screen").click().run()
+    assert not at.exception, at.exception
+    assert len(at.error) == 1
+    assert f"**{field_named}**" in at.error[0].value and "pydantic" not in at.error[0].value
+    assert "fix the value named above" in at.info[0].value
+    assert not at.code  # no raw traceback-style dump
+
+
+def test_heat_chart_uses_one_y_scale_per_panel(scan):
+    fig = charts.heat_chart(scan)
+    assert not any(getattr(a, "overlaying", None) for a in (fig.layout.yaxis, fig.layout.yaxis2))
+    assert fig.data[0].yaxis == "y" and fig.data[1].yaxis == "y2"
+
+
+def test_no_progress_bar_is_left_behind():
+    # Regression: with st.cache_resource on the scan, Streamlit replayed the progress bar drawn
+    # during the first run, so "112 of 112 checks" stayed on screen on every later page.
+    at = _run_page("overview")
+    assert not at.get("progress")
+    at.run()  # a second run is a cache hit
+    assert not at.get("progress")
+
+
+def test_progress_reports_every_check():
+    seen = []
+    scan = run_study(Study.from_yaml(EXAMPLE), progress=lambda done, total: seen.append((done, total)))
+    total = len(scan.modes) * len(scan.volumes)
+    assert seen[0] == (1, total) and seen[-1] == (total, total) and len(seen) == total
+
+
 def test_overview_lists_actual_vessels():
     at = _run_page("overview")
     assert not any(s.value == "Your actual vessels" for s in at.subheader)  # example has none
@@ -216,3 +252,16 @@ def test_mixing_case_shows_feed_zone_chart():
     next(s for s in at.selectbox if s.label == "Example study").set_value("verschuren_bourne3").run()
     assert not at.exception, at.exception
     assert len(at.get("plotly_chart")) == n_charts + 1  # F4/F5 chart added for a fast competing feed
+
+
+def test_overview_gauge_names_the_largest_vessel_and_marks_the_critical_scale(scan):
+    from ullage.units import format_volume
+    from ullage.web.ui import scale_gauge
+
+    V_max = max(scan.study.plant.scales)
+    for mode in scan.modes:
+        svg = scale_gauge(scan, mode.id)
+        assert svg.startswith('<svg class="ul-gauge"') and 'role="img"' in svg
+        assert f">{format_volume(V_max)}</text>" in svg  # always labelled, however crowded
+        assert svg.count("<rect") == len(scan.volumes)  # one cell per scanned size
+        assert ("<path" in svg) == (scan.critical[mode.id].status != "none")  # critical-scale marker

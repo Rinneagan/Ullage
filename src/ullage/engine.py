@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Callable, Literal
 
 import numpy as np
 from scipy.optimize import brentq
@@ -60,7 +60,9 @@ def _scale_series(study: Study) -> list[float]:
     return sorted({float(v) for v in grid} | {V_lab, *map(float, study.plant.scales)})
 
 
-def run_study(study: Study) -> ScanResult:
+def run_study(study: Study, progress: Callable[[int, int], None] | None = None) -> ScanResult:
+    """Every failure mode at every vessel size. ``progress(done, total)`` is called after each
+    (mode, size) check, for a progress bar."""
     analysis = Analysis(study)
     volumes = _scale_series(study)
     cache: dict[float, ScaleContext] = {study.lab.V_working: analysis.lab}
@@ -73,8 +75,14 @@ def run_study(study: Study) -> ScanResult:
     modes = [m for m in MODES if m.applies(analysis)]
     results: dict[str, list[FailureResult]] = {}
     critical: dict[str, CriticalScale] = {}
+    total, done = len(modes) * len(volumes), 0
     for mode in modes:
-        series = [evaluate(mode, context(V)) for V in volumes]
+        series = []
+        for V in volumes:
+            series.append(evaluate(mode, context(V)))
+            done += 1
+            if progress is not None:
+                progress(done, total)
         results[mode.id] = series
         critical[mode.id] = _critical_scale(mode, series, context)
 

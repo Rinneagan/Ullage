@@ -4,15 +4,16 @@
 
 [theme]
 font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
-headingFont = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+# Headings and headline numbers in the condensed cut, as on an engineering title block or datasheet.
+headingFont = "IBM Plex Sans Condensed:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap"
 codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
 baseFontSize = 15
 headingFontWeights = [600, 600, 600, 600, 600, 600]
-headingFontSizes = ["1.9rem", "1.35rem", "1.1rem"]
-metricValueFontSize = "1.55rem"
+headingFontSizes = ["2.1rem", "1.4rem", "1.15rem"]
+metricValueFontSize = "1.85rem"
 metricValueFontWeight = 600
-baseRadius = "0.5rem"
-buttonRadius = "0.5rem"
+baseRadius = "0.4rem"
+buttonRadius = "0.4rem"
 
 [theme.light]
 primaryColor = "#2f6fd1"

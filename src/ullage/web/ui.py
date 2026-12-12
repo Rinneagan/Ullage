@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Callable
 
@@ -14,6 +16,7 @@ from pydantic import ValidationError
 from ullage import __version__, safety  # noqa: F401  (safety registers tmr_adiabatic)
 from ullage.correlations import registry
 from ullage.engine import ScanResult
+from ullage.html_report import html_report
 from ullage.units import format_volume, to_celsius
 from ullage.web import charts, guide
 from ullage.web.model import (
@@ -69,14 +72,35 @@ GROUPS = [
 CSS = """
 <style>
 .block-container { padding-top: 3.4rem; max-width: 1400px; }
-.ul-brand { display:flex; align-items:baseline; gap:.6rem; margin-bottom:.2rem; }
-.ul-brand b { font-size:1.15rem; letter-spacing:.02em; }
-.ul-step-num { display:inline-flex; width:1.7rem; height:1.7rem; border-radius:50%; align-items:center;
-  justify-content:center; background:#2f6fd1; color:white; font-weight:600; margin-right:.4rem; }
-.ul-muted { opacity:.72; font-size:.9rem; }
+/* Headline numbers share the condensed heading face (loaded by the theme) and line up in columns. */
+div[data-testid="stMetricValue"] { font-family: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+  font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 div[data-testid="stMetricLabel"] p { font-size:.85rem; opacity:.8; }
+h1, h2, h3 { letter-spacing: -.005em; }
+div[data-testid="stCaptionContainer"] { max-width: 78ch; }
+.ul-brand { display:flex; align-items:center; gap:.45rem; margin-right:.35rem; }
+.ul-brand b { font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif; font-size:1.3rem; font-weight:600;
+  letter-spacing:.01em; }
+.ul-brand svg { flex:none; }
+.ul-brand .liq { fill:#3b7dd8; }
+.ul-step { display:flex; align-items:baseline; gap:.55rem; margin-bottom:.35rem; }
+.ul-step i { font-style:normal; font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif; font-weight:600;
+  font-size:1.6rem; line-height:1; color:#3b7dd8; }
+.ul-muted { opacity:.72; font-size:.9rem; }
+.ul-gauge { display:block; width:100%; height:auto; margin:.15rem 0 .35rem; color:inherit; }
+.ul-gauge text { font-size:11.5px; fill:currentColor; opacity:.72; font-variant-numeric:tabular-nums; }
 </style>
 """
+
+
+# The mark: a vessel with the empty headspace above the liquid, which is what "ullage" means.
+BRAND = (
+    "<div class='ul-brand'><svg viewBox='0 0 24 24' width='24' height='24' aria-hidden='true'>"
+    "<path class='liq' d='M7.2 11.5h9.6v3.6a4.8 4.8 0 0 1-9.6 0z'/>"
+    "<path d='M6 4v11a6 6 0 0 0 12 0V4M4 4h16' fill='none' stroke='currentColor' stroke-width='1.7' "
+    "stroke-linecap='round' stroke-linejoin='round'/></svg><b>Ullage</b></div>"
+)
+VERDICT_FILL = charts.VERDICT_COLOR  # the same colours as the charts
 
 
 # --------------------------------------------------------------------------- #
@@ -84,14 +108,76 @@ div[data-testid="stMetricLabel"] p { font-size:.85rem; opacity:.8; }
 # --------------------------------------------------------------------------- #
 
 
-@st.cache_resource(max_entries=12, show_spinner=False)
-def run_cached(text: str) -> ScanResult:
-    return scan_from_text(text)
+@st.cache_resource(show_spinner=False)
+def _scan_store() -> tuple[OrderedDict, threading.Lock]:
+    """Scans shared by every session, newest last."""
+    return OrderedDict(), threading.Lock()
+
+
+def run_cached(text: str, progress: Callable[[int, int], None] | None = None, keep: int = 12) -> ScanResult:
+    """The scan of one study text; a study already run returns at once. ``progress`` hears how far a
+    new scan has got. Not ``st.cache_resource`` on this function itself: Streamlit replays elements
+    drawn inside a cached call, so a finished progress bar would reappear on every cache hit."""
+    store, lock = _scan_store()
+    with lock:
+        if text in store:
+            store.move_to_end(text)
+            return store[text]
+    scan = scan_from_text(text, progress=progress)
+    with lock:
+        store[text] = scan
+        while len(store) > keep:
+            store.popitem(last=False)
+    return scan
 
 
 def verdict_badge(verdict: str, suffix: str = "") -> None:
     color, icon = BADGE[verdict]
     st.badge(f"{verdict}{suffix}", color=color, icon=icon)
+
+
+def scale_gauge(scan: ScanResult, mode_id: str) -> str:
+    """One failure mode along the vessel sizes, lab to largest plant (log axis): the verdict at each
+    scanned size, a marker at the critical scale and ticks at the plant vessels in the study."""
+    import math
+    from html import escape
+
+    vols = scan.volumes
+    lo, hi = math.log10(vols[0]), math.log10(vols[-1])
+    span = hi - lo or 1.0
+    x0, w = 3.0, 294.0
+
+    def x(V: float) -> float:
+        return x0 + (math.log10(V) - lo) / span * w
+
+    edges = [vols[0]] + [math.sqrt(a * b) for a, b in zip(vols, vols[1:])] + [vols[-1]]
+    out = []
+    for i, r in enumerate(scan.results[mode_id]):
+        out.append(f'<rect x="{x(edges[i]):.1f}" y="7" width="{max(x(edges[i + 1]) - x(edges[i]), 0.8):.1f}" '
+                   f'height="7" fill="{VERDICT_FILL[r.verdict]}"/>')
+    c = scan.critical[mode_id]
+    if c.status in ("at", "lab"):
+        xc = x(c.V) if c.status == "at" and c.V else x0
+        out.append(f'<path d="M{xc - 4:.1f} 1h8l-4 5z" fill="currentColor"/>'
+                   f'<line x1="{xc:.1f}" x2="{xc:.1f}" y1="5" y2="16" stroke="currentColor" stroke-width="1.6"/>')
+    # Ticks at the lab and every plant vessel; labels from the largest down, so the largest vessel
+    # (the one the badge below talks about) is always named and crowded smaller ones are skipped.
+    marks = [(vols[0], "lab"), *((v, format_volume(v)) for v in sorted(scan.study.plant.scales))]
+    nxt = 1e9
+    labels = []
+    for V, name in reversed(marks):
+        xv = x(V)
+        out.append(f'<line x1="{xv:.1f}" x2="{xv:.1f}" y1="15" y2="19" stroke="currentColor" stroke-opacity=".5"/>')
+        if nxt - xv >= 40 or (V == vols[0] and nxt - xv >= 22):
+            anchor = "start" if V == vols[0] else ("end" if xv > x0 + w - 18 else "middle")
+            labels.append(f'<text x="{xv:.1f}" y="31" text-anchor="{anchor}">{escape(name)}</text>')
+            nxt = xv
+    out += labels
+    crit = {"lab": "fails already at lab scale", "none": "no failure up to the largest vessel"}.get(
+        c.status) or f"first fails at {format_volume(c.V)}"
+    label = f"{mode_id}: {crit}"
+    return (f'<svg class="ul-gauge" viewBox="0 0 300 35" role="img" aria-label="{escape(label)}">'
+            f"<title>{escape(label)}</title>{''.join(out)}</svg>")
 
 
 def page_header(title: str, subtitle: str, help_key: str | None = None) -> None:
@@ -100,7 +186,7 @@ def page_header(title: str, subtitle: str, help_key: str | None = None) -> None:
         st.header(title, anchor=False)
         st.caption(subtitle)
     if help_key:
-        with right.popover("Page guide", icon=":material/help:", use_container_width=True,
+        with right.popover("Page guide", icon=":material/help:", width="stretch",
                            help="How to read this page"):
             st.markdown("**How to read this page**")
             st.markdown(guide.PAGE_HELP[help_key])
@@ -115,12 +201,25 @@ def study_strip(scan: ScanResult) -> None:
         st.badge(f"lab {format_volume(s.lab.V_working)} → plant {', '.join(format_volume(v) for v in sorted(s.plant.scales))}",
                  color="gray")
         st.badge(s.plant.scaleup_rule.replace("_", " ").replace("P per V", "P/V"), color="gray")
-        st.badge("not yet validated", color="orange", icon=":material/info:")
+        st.badge("not yet validated", color="gray", icon=":material/info:")
+        mc = current_mc()
+        st.download_button(
+            "Report", lambda: html_report(scan, mc), file_name=f"{_slug(s.name)}_report.html", mime="text/html",
+            icon=":material/summarize:", type="tertiary",
+            help="The whole screen as one HTML page to share or print: verdicts, critical scales, inputs, "
+                 "sources" + (", and the uncertainty results" if mc else "") + ".")
+
+
+def _slug(name: str) -> str:
+    return "".join(c if c.isalnum() else "_" for c in name.lower()).strip("_") or "study"
 
 
 def require_scan() -> ScanResult | None:
     scan = st.session_state.get("scan")
-    if scan is None:
+    if scan is None and st.session_state.get("scan_error"):
+        st.info("The results appear here once the study runs: fix the value named above and press **Run screen**.",
+                icon=":material/arrow_upward:")
+    elif scan is None:
         st.info("No results yet. Choose a study with **Study** in the toolbar (or open **Start here** for a walkthrough).",
                 icon=":material/arrow_back:")
     return scan
@@ -147,7 +246,8 @@ def _group_fields(data: dict, edited: dict, group: str, fields: list, key_prefix
             try:
                 set_path(edited, path, yaml.safe_load(new) if new.strip().startswith(("{", "[")) else new)
             except yaml.YAMLError:
-                st.error(f"Could not read {label!r}")
+                st.error(f"**{label}**: could not read `{new}` (check the brackets and commas). "
+                         "The previous value is kept.", icon=":material/error:")
     if group == "Equipment and scale-up":
         rule = data.get("plant", {}).get("scaleup_rule", "constant_P_per_V")
         edited.setdefault("plant", {})["scaleup_rule"] = st.selectbox(
@@ -167,7 +267,8 @@ def _group_fields(data: dict, edited: dict, group: str, fields: list, key_prefix
                 try:
                     edited["plant"]["vessel"]["impeller"]["C_h"] = float(c_h)
                 except ValueError:
-                    st.error("C must be a number")
+                    st.error(f"**Jacket constant C**: `{c_h}` is not a number, e.g. 0.5. "
+                             "The library value is kept.", icon=":material/error:")
             else:
                 edited["plant"]["vessel"]["impeller"].pop("C_h", None)
 
@@ -180,7 +281,7 @@ def _summary(edited: dict, group: str) -> str:
             parts = [str(r.get("T_process", ""))]
             if r.get("feed"):
                 parts.append(f"dose {to_inline_yaml(r['feed'].get('dosing_time', ''))}")
-            return " · ".join(p for p in parts if p)
+            return ", ".join(p for p in parts if p)
         if group == "Equipment and scale-up":
             scales = edited["plant"]["scales"]
             return f"up to {scales[-1]}" if scales else ""
@@ -193,7 +294,7 @@ def toolbar() -> str | None:
     """Ribbon-style toolbar across the top: study, input groups, run and save."""
     with st.container(border=True):
         with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-            st.markdown("<div class='ul-brand'><b>⚗️ Ullage</b></div>", unsafe_allow_html=True)
+            st.markdown(BRAND, unsafe_allow_html=True)
 
             with st.popover("Study", icon=":material/description:", help="Choose an example or open your own study file"):
                 st.markdown("**Study**")
@@ -228,9 +329,9 @@ def toolbar() -> str | None:
             text = yaml.safe_dump(edited, sort_keys=False, allow_unicode=True)
             st.download_button("Save", text, file_name="study.yaml", mime="text/yaml",
                                icon=":material/download:", help="Download this study (with your edits) as YAML")
-            summary = " · ".join(s for s in (_summary(edited, "Process conditions"),
-                                              _summary(edited, "Equipment and scale-up")) if s)
-            st.caption(f"{source_name.replace('_', ' ')}{' · ' + summary if summary else ''}")
+            summary = ", ".join(s for s in (_summary(edited, "Process conditions"),
+                                             _summary(edited, "Equipment and scale-up")) if s)
+            st.caption(f"{source_name.replace('_', ' ').capitalize()}{': ' + summary if summary else ''}")
     return text
 
 
@@ -248,7 +349,7 @@ def page_start() -> None:
     cols = st.columns(4)
     for i, (col, (title, text, target)) in enumerate(zip(cols, guide.STEPS), start=1):
         with col.container(border=True, height="stretch"):
-            st.markdown(f"<span class='ul-step-num'>{i}</span> **{title}**", unsafe_allow_html=True)
+            st.markdown(f"<div class='ul-step'><i>{i}</i><b>{title}</b></div>", unsafe_allow_html=True)
             st.markdown(text)
             if target != "guide" and target in PAGES:
                 st.page_link(PAGES[target], label=f"Open {PAGES[target].title}", icon=":material/arrow_forward:")
@@ -298,8 +399,9 @@ def page_overview() -> None:
         c = scan.critical[mode.id]
         value = {"lab": "Lab scale", "none": "No failure"}.get(c.status) or format_volume(c.V)
         with col.container(border=True):
-            st.markdown(f"**{mode.id} · {mode.title}**")
+            st.markdown(f"**{mode.id} {mode.title}**")
             st.metric("First fails at", value, help=f"Critical scale: {critical_text(scan, mode.id)}")
+            st.markdown(scale_gauge(scan, mode.id), unsafe_allow_html=True)
             verdict_badge(scan.at(mode.id, V_max).verdict, f" at {format_volume(V_max)}")
             mc = current_mc()
             if mc is not None and mode.id in mc.mode_ids:
@@ -307,7 +409,7 @@ def page_overview() -> None:
                 st.caption(f"Uncertainty: 90 % range {_crit(lo)} – {_crit(hi)} ({mc.n} samples)")
 
     with st.container(border=True):
-        st.plotly_chart(charts.verdict_map(scan), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.verdict_map(scan), width="stretch", theme="streamlit")
 
     if scan.vessel_results:
         st.subheader("Your actual vessels", anchor=False)
@@ -325,7 +427,7 @@ def page_overview() -> None:
                 if mc is not None and name in mc.vessel_names and mode.id in mc.mode_ids:
                     row[f"P({mode.id} fails)"] = f"{mc.p_fail_vessel(mode.id, name):.0%}"
             rows.append(row)
-        st.dataframe(rows, hide_index=True, use_container_width=True, column_config={
+        st.dataframe(rows, hide_index=True, width="stretch", column_config={
             "Diameter [m]": st.column_config.NumberColumn(format="%.2f"),
             "Liquid height [m]": st.column_config.NumberColumn(format="%.2f"),
             "Area / volume [1/m]": st.column_config.NumberColumn(format="%.2f"),
@@ -355,6 +457,12 @@ def page_simulator() -> None:
     scan = require_scan()
     if scan is None:
         return
+    _simulator_body(scan)
+
+
+@st.fragment
+def _simulator_body(scan: ScanResult) -> None:
+    """Picking another vessel reruns only this part of the page."""
     study = scan.study
     options = [study.lab.V_working, *sorted(study.plant.scales)]
     V = st.segmented_control(
@@ -376,9 +484,9 @@ def page_simulator() -> None:
         c1.caption("Open this vessel in CAD: millimetres, z up, without the liquid. In Fusion: Insert › Insert Mesh.")
         base = f"ullage_{format_volume(V).replace(' ', '_').replace('³', '3')}"
         c2.download_button("OBJ", obj, file_name=f"{base}.obj", mime="text/plain", icon=":material/download:",
-                           use_container_width=True, help="Wavefront OBJ, one named object per part")
+                           width="stretch", help="Wavefront OBJ, one named object per part")
         c3.download_button("STL", stl, file_name=f"{base}.stl", mime="application/octet-stream",
-                           icon=":material/download:", use_container_width=True, help="Binary STL, one mesh")
+                           icon=":material/download:", width="stretch", help="Binary STL, one mesh")
     with right:
         with st.container(border=True):
             st.markdown("**Verdicts at this size**")
@@ -418,7 +526,7 @@ def page_simulator() -> None:
             m1.metric("Blend time $\\theta_{95}$", f"{a.blend_time:.1f} s")
             m2.metric("Overall coefficient $U$", f"{ctx.U:.0f} W m⁻² K⁻¹")
     with st.container(border=True):
-        st.plotly_chart(charts.batch_chart(ctx), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.batch_chart(ctx), width="stretch", theme="streamlit")
 
 
 @st.cache_data(show_spinner=False, max_entries=24)
@@ -436,21 +544,21 @@ def page_scaleup() -> None:
         return
     c1, c2 = st.columns(2)
     with c1.container(border=True):
-        st.plotly_chart(charts.heat_chart(scan), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.heat_chart(scan), width="stretch", theme="streamlit")
     with c2.container(border=True):
-        st.plotly_chart(charts.mixing_chart(scan), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.mixing_chart(scan), width="stretch", theme="streamlit")
     acc = charts.accumulation_chart(scan)
     if acc is not None:
         with c1.container(border=True):
-            st.plotly_chart(acc, use_container_width=True, theme="streamlit")
+            st.plotly_chart(acc, width="stretch", theme="streamlit")
     with c2.container(border=True):
-        st.plotly_chart(charts.safety_chart(scan), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.safety_chart(scan), width="stretch", theme="streamlit")
     feed = charts.feed_zone_chart(scan)
     if feed is not None:
         with st.container(border=True):
-            st.plotly_chart(feed, use_container_width=True, theme="streamlit")
+            st.plotly_chart(feed, width="stretch", theme="streamlit")
     with st.container(border=True):
-        st.plotly_chart(charts.process_chart(scan), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.process_chart(scan), width="stretch", theme="streamlit")
 
 
 def page_thermal() -> None:
@@ -459,7 +567,7 @@ def page_thermal() -> None:
     if scan is None:
         return
     with st.container(border=True):
-        st.plotly_chart(charts.safety_chart(scan), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.safety_chart(scan), width="stretch", theme="streamlit")
     left, right = st.columns([3, 2], gap="large")
     with left.container(border=True):
         st.markdown("**Class at each vessel**")
@@ -497,7 +605,7 @@ def page_data() -> None:
                          if shown[c].dtype.kind == "f" and c != "Peak accumulation"}
         number_format["Peak accumulation"] = st.column_config.NumberColumn("Peak accumulation", format="percent")
         number_format["Re"] = st.column_config.NumberColumn("Re", format="%.3e")
-        st.dataframe(shown, hide_index=True, use_container_width=True, column_config=number_format)
+        st.dataframe(shown, hide_index=True, width="stretch", column_config=number_format)
         st.download_button("Download table (CSV)", df.to_csv(index=False), file_name="ullage_scan.csv",
                            mime="text/csv", icon=":material/download:")
     with st.container(border=True):
@@ -515,7 +623,7 @@ def page_data() -> None:
         reg = pd.DataFrame([{"Correlation": c.name, "Status": c.status, "Source": c.source,
                              "Valid range": "; ".join(f"{k} {v}" for k, v in c.valid.items()) or "per impeller / -"}
                             for c in registry()])
-        st.dataframe(reg, hide_index=True, use_container_width=True)
+        st.dataframe(reg, hide_index=True, width="stretch")
         st.caption("verified = checked against the primary source · cross-checked = two open sources agree · "
                    "TODO-verify = not yet confirmed. Full record: docs/verification.md.")
     with st.container(border=True):
@@ -574,7 +682,7 @@ def page_uncertainty() -> None:
         st.caption(f"Takes roughly {n * SECONDS_PER_SAMPLE / 60:.1f} min on a 4-core laptop "
                    "(the samples run in parallel).")
         run = st.button("Run uncertainty analysis", type="primary", icon=":material/casino:",
-                        use_container_width=True)
+                        width="stretch")
 
     if run:
         bar = st.progress(0.0, text="Starting worker processes…")
@@ -613,14 +721,14 @@ def page_uncertainty() -> None:
             st.badge(f"P(fails by {format_volume(max(study.plant.scales))}) = {p:.0%}", color=color)
 
     with st.container(border=True):
-        st.plotly_chart(charts.critical_range_chart(mc), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.critical_range_chart(mc), width="stretch", theme="streamlit")
     with st.container(border=True):
-        st.plotly_chart(charts.p_fail_chart(mc), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.p_fail_chart(mc), width="stretch", theme="streamlit")
     with st.container(border=True):
         st.markdown("**What drives each result**")
         pick = st.segmented_control("Failure mode", mc.mode_ids, default=mc.mode_ids[0], key="sens_mode",
                                     format_func=lambda m: f"{m} {mc.mode_titles[m]}") or mc.mode_ids[0]
-        st.plotly_chart(charts.sensitivity_chart(mc, pick), use_container_width=True, theme="streamlit")
+        st.plotly_chart(charts.sensitivity_chart(mc, pick), width="stretch", theme="streamlit")
         st.caption("$S_1$: share of the spread in the result explained by that input alone (first-order "
                    "sensitivity index). $\\rho$: rank correlation; green = raising the input raises the result, "
                    "red = lowers it.")
@@ -642,18 +750,6 @@ PAGE_FUNCS: dict[str, tuple[Callable[[], None], str, str]] = {
 PAGES: dict[str, st.Page] = {}
 
 
-@st.dialog("Welcome to Ullage", width="medium")
-def welcome() -> None:
-    st.markdown(guide.WELCOME)
-    c1, c2 = st.columns(2)
-    if c1.button("Show me around", type="primary", use_container_width=True, icon=":material/explore:"):
-        st.session_state.welcomed = True
-        st.switch_page(PAGES["guide"])
-    if c2.button("Go to results", use_container_width=True, icon=":material/dashboard:"):
-        st.session_state.welcomed = True
-        st.switch_page(PAGES["overview"])
-
-
 # --------------------------------------------------------------------------- #
 # Entry points
 # --------------------------------------------------------------------------- #
@@ -664,14 +760,48 @@ def _compute(text: str | None) -> None:
     st.session_state.study_text = text
     if text is None:
         return
+    bar = None
+
+    def progress(done: int, total: int) -> None:
+        nonlocal bar
+        if bar is None:
+            bar = st.progress(0.0)
+        bar.progress(done / total, text=f"Simulating the batch in every vessel size from lab to plant: "
+                                        f"{done} of {total} checks")
+
+    st.session_state.scan_error = False
     try:
-        with st.spinner("Simulating every vessel size from lab to plant…"):
-            st.session_state.scan = run_cached(text)
+        st.session_state.scan = run_cached(text, progress)
     except ValidationError as exc:
-        st.error("The study file has a problem:")
-        st.code(str(exc))
+        st.session_state.scan_error = True
+        lines = "\n".join(f"- {line}" for line in friendly_errors(exc))
+        st.error(f"**This study can't run yet.** Fix the value below and press **Run screen**.\n\n{lines}",
+                 icon=":material/error:")
     except (ValueError, RuntimeError) as exc:
-        st.error(f"Could not run this study: {exc}")
+        st.session_state.scan_error = True
+        st.error(f"**The simulation stopped:** {exc}. Check the values you changed last and press **Run screen**.",
+                 icon=":material/error:")
+    finally:
+        if bar is not None:
+            bar.empty()
+
+
+# Where each input lives in the toolbar, to name it the way the user sees it.
+FIELD_NAMES = {".".join(map(str, path)): (label, hint) for _, _, fields in GROUPS for label, path, hint in fields}
+
+
+def friendly_errors(exc: ValidationError) -> list[str]:
+    """Validation errors in the toolbar's words: which input, what is wrong, an example of a good value."""
+    out = []
+    for e in exc.errors():
+        loc = ".".join(str(x) for x in e["loc"])
+        msg = str(e.get("msg", "")).removeprefix("Value error, ")
+        given = e.get("input")
+        label, hint = FIELD_NAMES.get(loc, (f"`{loc}` in the study file", ""))
+        shown = f" (you entered `{given}`)" if isinstance(given, (str, int, float)) and str(given).strip() else ""
+        out.append(f"**{label}**{shown}: {msg[0].lower() + msg[1:] if msg else 'not valid'}."
+                   + (f" {hint[0].upper() + hint[1:]}." if hint else ""))
+    return out
 
 
 def _build_pages() -> None:
@@ -687,8 +817,10 @@ def main() -> None:
     nav = st.navigation(list(PAGES.values()), position="top")
     _compute(toolbar())
     if not st.session_state.get("welcomed"):
-        st.session_state.welcomed = True  # once per session, however the dialog is closed
-        welcome()
+        st.session_state.welcomed = True  # once per session
+        if nav.url_path != "":  # the Start here page is itself the welcome
+            st.toast("New to Ullage? **Start here** (first tab) walks you through a first run.",
+                     icon=":material/explore:", duration="long")
     nav.run()
 
 

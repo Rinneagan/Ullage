@@ -19,8 +19,8 @@ from ullage.units import format_volume, to_celsius
 VERDICT_RANK = {"OK": 0, "WARN": 1, "FAIL": 2}
 
 
-def scan_from_text(text: str) -> ScanResult:
-    return run_study(Study.model_validate(yaml.safe_load(text)))
+def scan_from_text(text: str, progress=None) -> ScanResult:
+    return run_study(Study.model_validate(yaml.safe_load(text)), progress=progress)
 
 
 def get_path(data: dict, path: tuple) -> Any:

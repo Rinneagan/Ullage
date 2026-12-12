@@ -35,8 +35,12 @@ def _layout(fig: go.Figure, title: str, height: int = 340) -> go.Figure:
 
 def _log_volume_axis(fig: go.Figure, scan: ScanResult, **kw) -> None:
     ticks = sorted({scan.study.lab.V_working, *scan.study.plant.scales})
+    # a little room at both ends, so the end labels (lab, largest plant vessel) are never clipped
+    lo, hi = math.log10(min(scan.volumes)), math.log10(max(scan.volumes))
+    pad = 0.04 * (hi - lo or 1.0)
     fig.update_xaxes(
-        type="log", title_text="Working volume", tickvals=ticks, ticktext=[format_volume(v) for v in ticks], **kw
+        type="log", title_text="Working volume", tickvals=ticks, ticktext=[format_volume(v) for v in ticks],
+        range=[lo - pad, hi + pad], **kw
     )
 
 
@@ -91,19 +95,24 @@ def heat_chart(scan: ScanResult) -> go.Figure:
     V = scan.volumes
     ratio = [r.quantities["heat_ratio"] for r in scan.results["F1"]]
     over = [r.quantities["overheat_K"] for r in scan.results["F1"]]
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_trace(go.Scatter(x=V, y=ratio, name="Q̇<sub>rx</sub> / UA(T<sub>p</sub> − T<sub>c,min</sub>)", line=dict(color=LINE, width=3)))
-    fig.add_trace(
-        go.Scatter(x=V, y=over, name="ΔT over setpoint (K)", line=dict(color=LINE2, dash="dot")), secondary_y=True
-    )
+    # Two panels on one shared volume axis (not two y-scales on one panel, which invites reading
+    # a crossing of the curves as meaningful): the heat ratio above, its consequence below.
+    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08, row_heights=[0.62, 0.38])
+    fig.add_trace(go.Scatter(x=V, y=ratio, name="Q̇<sub>rx</sub> / UA(T<sub>p</sub> − T<sub>c,min</sub>)",
+                             line=dict(color=LINE, width=3)), row=1, col=1)
+    fig.add_trace(go.Scatter(x=V, y=over, name="ΔT over setpoint (K)", line=dict(color=LINE2, width=2)), row=2, col=1)
     crit = scan.study.criteria
-    fig.add_hline(y=crit.heat_ratio_fail, line_color=FAIL, annotation_text="cooling limit", secondary_y=False)
-    fig.add_hline(y=crit.heat_ratio_warn, line_color=WARN, line_dash="dot", annotation_text="warn", secondary_y=False)
-    _log_volume_axis(fig, scan)
-    _critical_line(fig, scan, "F1")
-    fig.update_yaxes(title_text="Q̇<sub>rx,max</sub> / UA(T<sub>p</sub> − T<sub>c,min</sub>)", tickformat=".0%", secondary_y=False)
-    fig.update_yaxes(title_text="ΔT over setpoint (K)", secondary_y=True, showgrid=False, rangemode="tozero")
-    return _layout(fig, "F1 · Heat removal: Q̇<sub>rx</sub> vs. jacket cooling UA(T<sub>p</sub> − T<sub>c,min</sub>)", height=380)
+    fig.add_hline(y=crit.heat_ratio_fail, line_color=FAIL, annotation_text="cooling limit", row=1, col=1)
+    fig.add_hline(y=crit.heat_ratio_warn, line_color=WARN, line_dash="dot", annotation_text="warn", row=1, col=1)
+    _log_volume_axis(fig, scan, row=2, col=1)
+    lo, hi = math.log10(min(V)), math.log10(max(V))
+    pad = 0.04 * (hi - lo or 1.0)
+    fig.update_xaxes(type="log", range=[lo - pad, hi + pad], row=1, col=1)
+    _critical_line(fig, scan, "F1")  # on both panels
+    fig.update_yaxes(title_text="Heat ratio", tickformat=".0%", row=1, col=1)
+    fig.update_yaxes(title_text="ΔT (K)", rangemode="tozero", row=2, col=1)
+    return _layout(fig, "F1 · Heat removal: Q̇<sub>rx</sub> vs. jacket cooling UA(T<sub>p</sub> − T<sub>c,min</sub>)",
+                   height=420)
 
 
 def mixing_chart(scan: ScanResult) -> go.Figure:
@@ -119,7 +128,7 @@ def mixing_chart(scan: ScanResult) -> go.Figure:
                              line=dict(color=LINE, dash="dot")))
     _log_volume_axis(fig, scan)
     _critical_line(fig, scan, "F3")
-    fig.update_yaxes(title_text="t (s)", type="log")
+    fig.update_yaxes(title_text="t (s)", type="log", dtick=1)  # decades only: no crowded 2 and 5 labels
     return _layout(fig, f"F3 · Macromixing: t<sub>1/2</sub> must exceed {factor:g} θ<sub>95</sub>", height=380)
 
 

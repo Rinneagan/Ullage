@@ -1,4 +1,4 @@
-"""First-timer content: the Start-here page, welcome dialog text, per-page help and glossary."""
+"""First-timer content: the Start-here page, per-page help and glossary."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ STEPS = [
 ]
 
 WHERE_TO_FIND = [
-    ("Overview", "Which problems appear, and from what vessel size?", "Critical-scale cards, colour map, plain-language reasons"),
+    ("Overview", "Which problems appear, and from what vessel size?", "Critical-scale cards, colour map, plain-language reasons, one-page HTML report"),
     ("Reactor simulator", "What actually happens inside the reactor during the batch?", "3-D vessel replaying the batch, live gauges, temperature and heat charts, OBJ/STL for CAD"),
     ("Scale-up charts", "Why does it fail, and how close is it to failing?", "Each check plotted against vessel size, critical scale marked"),
     ("Thermal safety", "If cooling fails, could the batch run away?", "Stoessel temperature ladder and class per vessel"),
@@ -83,11 +83,13 @@ GOOD_TO_KNOW = [
 
 PAGE_HELP = {
     "overview": (
-        "**Cards (top):** one per failure check. The big number is the critical scale. The coloured badge is the "
-        "verdict at your largest plant vessel.\n\n"
+        "**Cards (top):** one per failure check. The big number is the critical scale. The bar under it runs from "
+        "the lab to your largest vessel, coloured by the verdict at each size, with a marker at the critical scale. "
+        "The badge is the verdict at your largest plant vessel.\n\n"
         "**Colour map:** rows are checks, columns are vessel sizes from lab (left) to plant (right). Green is OK, "
         "amber is WARN, red is FAIL. Read across a row to see where a problem starts.\n\n"
-        "**Why:** pick a vessel size to read each verdict in plain language."
+        "**Why:** pick a vessel size to read each verdict in plain language.\n\n"
+        "**Report** (next to the study badges): the whole screen as one HTML page to share or print."
     ),
     "simulator": (
         "**Pick a vessel** at the top. The 3-D model is to scale (the person is 1.75 m tall; the floor grid "
@@ -141,11 +143,3 @@ PAGE_HELP = {
         "**Study file:** the exact inputs used for this run, so results can be reproduced."
     ),
 }
-
-WELCOME = (
-    "Ullage checks what goes wrong when a lab reaction is **scaled up**, and at what vessel size.\n\n"
-    "- **Page tabs (very top):** move between pages\n"
-    "- **Toolbar (below the tabs):** **Study**, **Process**, **Chemistry**, **Equipment**, then **Run screen**\n"
-    "- **Page guide:** every page has a *Page guide* button (top right) explaining what you see\n\n"
-    "New here? The **Start here** page walks you through your first run in four steps."
-)

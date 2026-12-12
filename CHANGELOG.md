@@ -54,6 +54,25 @@ Version numbers follow the roadmap stages in `docs/architecture.md`. Dates are c
   millimetres. Meshes are tested for closure, volume and the packed form sent to the browser
   (`tests/test_equipment.py`). Screening results unchanged.
 
+- Interface: headings and headline numbers in IBM Plex Sans Condensed; a vessel mark (the empty headspace
+  above the liquid) replaces the emoji in the toolbar. Each Overview card has a gauge along the vessel sizes
+  with the verdict at every scanned size, the critical scale marked and the plant vessels ticked. The welcome
+  dialog, which covered every page on each new visit, is now a short notice pointing to Start here. The
+  "not yet validated" note no longer uses a warning colour, which is kept for verdicts.
+
+- Input errors: a bad toolbar value now gives one message naming the input as the toolbar labels it, what is
+  wrong and an example of a good value, instead of the raw validation dump; the result pages say to fix it
+  and press Run screen. Values that used to pass validation and then crash in the solvers are rejected at the
+  input: temperatures at or below absolute zero, a dosing time of zero or less (was a ZeroDivisionError),
+  a rate constant of zero or less, and a maximum tip speed of zero (was a ZeroDivisionError).
+- Screening a new study shows a progress bar (checks done of total) instead of a spinner. Changing vessel in
+  the Reactor simulator reruns only the simulator (about 0.9 s to update the whole panel, was about 2 s).
+- The Overview has a Report button: the whole screen as one HTML page (the CLI report), with the
+  uncertainty results when a run exists.
+- Charts: the F1 heat chart is two panels on a shared volume axis instead of two y-scales on one panel; the
+  volume axes leave room for the end labels (the largest vessel was clipped); the F3 time axis labels
+  decades only; charts and gauges use one set of verdict colours.
+
 ### Verification
 - Read Zwietering (1958). The F7 just-suspended-speed correlation matches the original's Eq. 5 in form,
   exponents and units; status set to verified in the registry and `docs/correlations.md`, and the fitted range

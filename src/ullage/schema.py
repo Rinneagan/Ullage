@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import (AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, field_validator,
+                      model_validator)
 
 from ullage.units import parse
 
@@ -87,7 +88,14 @@ def _uncertain(si_unit: str, bare_unit: str | None = None):
     return Annotated[Uncertain, BeforeValidator(_to_uncertain(si_unit, bare_unit))]
 
 
-Temperature = _fixed("K", "degC")
+def _absolute(v: float) -> float:
+    if v <= 0:
+        raise ValueError("is at or below absolute zero (-273.15 °C)")
+    return v
+
+
+# Absolute temperature: a negative kelvin value is a typo, and the solvers fail on it far from the input.
+Temperature = Annotated[float, BeforeValidator(lambda v: parse(v, "K", "degC")), AfterValidator(_absolute)]
 Volume = _fixed("m**3")
 Concentration = _fixed("mol/m**3")
 Time = _fixed("s")
@@ -125,6 +133,13 @@ class Reaction(_Model):
     Ea: _uncertain("J/mol")
     dH: _uncertain("J/mol")
 
+    @field_validator("k_ref")
+    @classmethod
+    def _check_k(cls, v: Uncertain) -> Uncertain:
+        if v.nominal <= 0:
+            raise ValueError("must be greater than zero")
+        return v
+
     @model_validator(mode="after")
     def _check(self) -> "Reaction":
         if not any(v < 0 for v in self.stoich.values()):
@@ -149,6 +164,13 @@ class Feed(_Model):
     volume_fraction: float = Field(gt=0, lt=1)
     dosing_time: _uncertain("s")
     T_feed: Temperature | None = None
+
+    @field_validator("dosing_time")
+    @classmethod
+    def _check_dosing(cls, v: Uncertain) -> Uncertain:
+        if v.nominal <= 0:
+            raise ValueError("must be longer than zero")
+        return v
 
 
 class Decomposition(_Model):
@@ -344,7 +366,7 @@ class Plant(_Model):
     vessel: VesselDesign | None = None
     vessels: list[PlantVessel] = Field(default_factory=list)
     scaleup_rule: ScaleUpRule = "constant_P_per_V"
-    max_tip_speed: _fixed("m/s") | None = None
+    max_tip_speed: _fixed("m/s") | None = Field(default=None, gt=0)
     max_P_per_V: _fixed("W/m**3") | None = None
 
 
