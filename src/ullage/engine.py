@@ -21,10 +21,21 @@ class CriticalScale:
     status: "lab"  -> already failing at lab scale
             "at"   -> first fails at volume V (between two scanned sizes, refined)
             "none" -> no failure up to the largest plant scale
+
+    ``regions`` lists every failing interval (start, end) in m³, each edge refined like V. The
+    first starts at the lab volume when status is "lab"; an end of None means the mode still
+    fails at the largest size scanned. A margin can recover at larger sizes (an agitation cap,
+    a batch that overheats and so reacts faster), so the first onset alone is not the whole answer.
     """
 
     status: Literal["lab", "at", "none"]
     V: float | None = None
+    regions: tuple[tuple[float, float | None], ...] = ()
+
+    @property
+    def recovers(self) -> bool:
+        """True when the mode fails somewhere but passes again at the largest size scanned."""
+        return bool(self.regions) and self.regions[-1][1] is not None
 
 
 @dataclass
@@ -92,19 +103,32 @@ def run_study(study: Study, progress: Callable[[int, int], None] | None = None) 
                       vessel_contexts, vessel_results)
 
 
-def _critical_scale(mode: FailureMode, series: list[FailureResult], context) -> CriticalScale:
-    if series[0].margin < 0:
-        return CriticalScale("lab")
-    for prev, cur in zip(series, series[1:]):
-        if prev.margin >= 0 > cur.margin:
-            def g(logV: float) -> float:
-                m = mode.evaluate(context(10.0**logV)).margin
-                return m if math.isfinite(m) else math.copysign(1e9, m)
+def _crossing(mode: FailureMode, context, V_lo: float, V_hi: float) -> float:
+    """Volume between two scanned sizes where the margin changes sign, refined on log V."""
+    def g(logV: float) -> float:
+        m = mode.evaluate(context(10.0**logV)).margin
+        return m if math.isfinite(m) else math.copysign(1e9, m)
 
-            lo, hi = math.log10(prev.V), math.log10(cur.V)
-            try:
-                logV = brentq(g, lo, hi, xtol=0.002)  # ~0.5 % in volume
-            except ValueError:
-                logV = hi
-            return CriticalScale("at", 10.0**logV)
-    return CriticalScale("none")
+    try:
+        return 10.0 ** brentq(g, math.log10(V_lo), math.log10(V_hi), xtol=0.002)  # ~0.5 % in volume
+    except ValueError:
+        return V_hi
+
+
+def _critical_scale(mode: FailureMode, series: list[FailureResult], context) -> CriticalScale:
+    """First failure onset, plus every failing interval (a margin may recover at larger sizes)."""
+    regions: list[tuple[float, float | None]] = []
+    start = series[0].V if series[0].margin < 0 else None
+    for prev, cur in zip(series, series[1:]):
+        if start is None and prev.margin >= 0 > cur.margin:
+            start = _crossing(mode, context, prev.V, cur.V)
+        elif start is not None and prev.margin < 0 <= cur.margin:
+            regions.append((start, _crossing(mode, context, prev.V, cur.V)))
+            start = None
+    if start is not None:
+        regions.append((start, None))
+    if not regions:
+        return CriticalScale("none")
+    if series[0].margin < 0:
+        return CriticalScale("lab", None, tuple(regions))
+    return CriticalScale("at", regions[0][0], tuple(regions))

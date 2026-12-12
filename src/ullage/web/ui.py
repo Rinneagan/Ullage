@@ -17,6 +17,7 @@ from ullage import __version__, safety  # noqa: F401  (safety registers tmr_adia
 from ullage.correlations import registry
 from ullage.engine import ScanResult
 from ullage.html_report import html_report
+from ullage.report import regions_text
 from ullage.units import format_volume, to_celsius
 from ullage.web import charts, guide
 from ullage.web.model import (
@@ -401,6 +402,9 @@ def page_overview() -> None:
         with col.container(border=True):
             st.markdown(f"**{mode.id} {mode.title}**")
             st.metric("First fails at", value, help=f"Critical scale: {critical_text(scan, mode.id)}")
+            if c.recovers or len(c.regions) > 1:
+                # Not monotonic: the first onset alone would hide that larger vessels pass again.
+                st.caption(f"Not monotonic: {regions_text(c)}.")
             st.markdown(scale_gauge(scan, mode.id), unsafe_allow_html=True)
             verdict_badge(scan.at(mode.id, V_max).verdict, f" at {format_volume(V_max)}")
             mc = current_mc()
@@ -719,6 +723,8 @@ def page_uncertainty() -> None:
             p = mc.p_ever_fails(m)
             color = "red" if p >= 0.5 else ("orange" if p > 0.05 else "green")
             st.badge(f"P(fails by {format_volume(max(study.plant.scales))}) = {p:.0%}", color=color)
+            lo_p, hi_p = mc.p_interval(p)
+            st.caption(f"95 % CI {lo_p:.0%}–{hi_p:.0%} from {mc.n} samples")
 
     with st.container(border=True):
         st.plotly_chart(charts.critical_range_chart(mc), width="stretch", theme="streamlit")

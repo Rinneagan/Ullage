@@ -105,3 +105,17 @@ def test_cli_report_includes_the_monte_carlo(tmp_path):
     assert res.exit_code == 0, res.output
     html = out.read_text(encoding="utf-8")
     assert "Monte Carlo" in html and "P(fail)" in html
+
+
+def test_report_says_how_to_reproduce_it(scan):
+    from ullage import __version__
+    from ullage.html_report import html_report, study_fingerprint
+
+    html = html_report(scan)
+    assert "Reproduce this result" in html and f"Ullage {__version__}" in html
+    fp = study_fingerprint(scan.study)
+    assert len(fp) == 64 and fp in html
+    # Same inputs, reformatted YAML -> same fingerprint; any changed value -> a different one.
+    assert study_fingerprint(scan.study.model_copy(deep=True)) == fp
+    changed = scan.study.model_copy(update={"n_points": scan.study.n_points + 1})
+    assert study_fingerprint(changed) != fp

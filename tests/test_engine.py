@@ -149,3 +149,54 @@ def test_f1_with_coolant_at_process_temperature_reports_the_peak_release():
     assert r.verdict == "FAIL" and math.isinf(r.quantities["heat_ratio"])
     assert r.quantities["q_peak_W"] > 10e3
     assert "not below the process temperature" in r.explanation
+
+
+# -- failing regions: a margin that recovers at larger sizes ------------------ #
+
+
+def _synthetic(margin_of_logV):
+    """A failure mode whose margin is a function of log10 V, scanned like the engine does."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from ullage.engine import _critical_scale
+    from ullage.evaluators import FailureMode, FailureResult
+
+    def evaluate(ctx):
+        m = margin_of_logV(math.log10(ctx.V))
+        return FailureResult("FX", ctx.V, m, "FAIL" if m < 0 else "OK", {}, "")
+
+    mode = FailureMode("FX", "Synthetic", "test", lambda a: True, evaluate)
+    context = lambda V: SimpleNamespace(V=V)  # noqa: E731
+    series = [evaluate(context(V)) for V in np.geomspace(1e-3, 10.0, 25)]
+    return _critical_scale(mode, series, context)
+
+
+def test_a_recovering_margin_gives_its_failing_interval():
+    # Fails between 50 L and 300 L only (log10 V = -1.301 and -0.523), then passes again.
+    c = _synthetic(lambda x: (x + 1.301) * (x + 0.523))
+    assert c.status == "at" and c.V == pytest.approx(0.05, rel=0.01)
+    (lo, hi), = c.regions
+    assert lo == pytest.approx(0.05, rel=0.01) and hi == pytest.approx(0.3, rel=0.01)
+    assert c.recovers
+
+
+def test_two_failing_intervals_and_a_failure_to_the_end():
+    # Fails 10-100 L, passes, then fails again from 1 m3 to the largest size.
+    c = _synthetic(lambda x: -1.0 if -2 < x < -1 or x > 0 else 1.0)
+    assert [hi is None for _, hi in c.regions] == [False, True]
+    assert not c.recovers
+
+
+def test_lab_failure_that_recovers_is_still_reported_as_lab():
+    from ullage.report import _critical_text
+
+    c = _synthetic(lambda x: x + 2.0)  # fails below 10 L, including the 1 L lab
+    assert c.status == "lab" and c.V is None and c.recovers
+    assert _critical_text(c, 10.0) == "fails at lab scale (fails from the lab to 10 L, passes above 10 L)"
+
+
+def test_monotonic_failure_has_one_open_region(scan):
+    c = scan.critical["F1"]
+    assert c.regions == ((c.V, None),) and not c.recovers

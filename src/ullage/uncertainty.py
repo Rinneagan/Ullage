@@ -229,6 +229,22 @@ class MonteCarloResult:
     vessel_names: list[str] = field(default_factory=list)  # actual plant vessels (plant.vessels)
     vessel_margins: np.ndarray | None = None  # (n_ok, modes, vessels)
     vessel_verdicts: np.ndarray | None = None  # (n_ok, modes, vessels)
+    seed: int | None = None  # the seed actually used (``run_monte_carlo`` may override the study's)
+
+    def p_interval(self, p: float) -> tuple[float, float]:
+        """95 % Wilson interval of a probability estimated from this run's samples."""
+        return wilson_interval(p, self.n)
+
+    def p_text(self, p: float) -> str:
+        """A probability with its sampling uncertainty, e.g. "68 % (95 % CI 61-74 %)"."""
+        lo, hi = self.p_interval(p)
+        return f"{p:.0%} (95 % CI {lo:.0%}–{hi:.0%})"
+
+    @property
+    def p_half_width(self) -> float:
+        """Widest 95 % half-interval of any probability from this run (at p = 0.5)."""
+        lo, hi = wilson_interval(0.5, self.n)
+        return (hi - lo) / 2
 
     def p_fail_vessel(self, mode_id: str, name: str) -> float:
         """Probability of FAIL in the actual vessel ``name``."""
@@ -282,6 +298,18 @@ class MonteCarloResult:
             out.append(Sensitivity(inp.label, 0.0 if math.isnan(rho) else rho, first_order_index(x, y)))
         out.sort(key=lambda s: s.s1, reverse=True)
         return target, out
+
+
+def wilson_interval(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for a proportion ``p`` estimated from ``n`` samples. Unlike p ± z·se it
+    stays inside [0, 1] and does not collapse to zero width when no sample (or every sample) fails.
+    Treats the samples as independent; Latin hypercube sampling is usually no less precise."""
+    if n <= 0:
+        return 0.0, 1.0
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return max(0.0, centre - half), min(1.0, centre + half)
 
 
 def first_order_index(x: np.ndarray, y: np.ndarray, bins: int | None = None) -> float:
@@ -364,4 +392,5 @@ def run_monte_carlo(
         vessel_names=[v.name for v in study.plant.vessels],
         vessel_margins=np.stack([results[i]["vessel_margins"] for i in ok]),  # type: ignore[index]
         vessel_verdicts=np.stack([results[i]["vessel_verdicts"] for i in ok]),  # type: ignore[index]
+        seed=seed,
     )

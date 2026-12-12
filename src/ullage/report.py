@@ -7,11 +7,23 @@ from ullage.units import format_volume, to_celsius
 
 
 def _critical_text(c: CriticalScale, V_max: float) -> str:
-    if c.status == "lab":
-        return "fails at lab scale"
     if c.status == "none":
         return f"none up to {format_volume(V_max)}"
-    return f"{format_volume(c.V)}"
+    text = "fails at lab scale" if c.status == "lab" else f"{format_volume(c.V)}"
+    if c.recovers or len(c.regions) > 1:
+        text += f" ({regions_text(c)})"
+    return text
+
+
+def regions_text(c: CriticalScale) -> str:
+    """Every failing interval in words, e.g. "fails 42 L to 310 L, passes above 310 L"."""
+    parts = []
+    for i, (lo, hi) in enumerate(c.regions):
+        where = "the lab" if c.status == "lab" and i == 0 else format_volume(lo)
+        parts.append(f"fails from {where} to {format_volume(hi)}" if hi is not None else f"fails from {where} up")
+    if c.recovers:
+        parts.append(f"passes above {format_volume(c.regions[-1][1])}")
+    return ", ".join(parts)
 
 
 def _table(rows: list[list[str]], header: list[str]) -> str:
@@ -34,8 +46,9 @@ def mc_report(mc) -> str:
     plant = sorted(study.plant.scales)
     out = [
         f"Monte Carlo: {mc.n} samples, {len(mc.inputs)} uncertain inputs "
-        f"(seed {study.uncertainty.seed}, Latin hypercube)",
+        f"(seed {mc.seed if mc.seed is not None else study.uncertainty.seed}, Latin hypercube)",
         "Uncertain inputs: " + ", ".join(i.label for i in mc.inputs),
+        f"P(fail) values are estimates from {mc.n} samples: within about ±{mc.p_half_width:.0%} (95 %).",
         "",
     ]
     header = ["Failure mode", "Critical scale: median [5-95 %]", *[f"P(fail) {format_volume(V)}" for V in plant]]

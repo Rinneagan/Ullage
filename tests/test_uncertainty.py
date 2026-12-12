@@ -100,3 +100,25 @@ def test_without_uncertainty_matches_deterministic_scan(study):
     assert crit[0] == pytest.approx(det.critical["F1"].V, rel=0.03)  # interpolated vs refined
     lo, med, hi = mc.critical_quantiles("F2")
     assert math.isinf(lo) and math.isinf(med) and math.isinf(hi)  # never fails: inf, not nan
+
+
+def test_wilson_interval_brackets_the_estimate_and_narrows_with_samples():
+    from ullage.uncertainty import wilson_interval
+
+    lo, hi = wilson_interval(0.68, 200)
+    assert lo < 0.68 < hi and hi - lo == pytest.approx(0.13, abs=0.01)
+    lo2, hi2 = wilson_interval(0.68, 10_000)
+    assert hi2 - lo2 < (hi - lo) / 5
+    # No failures seen is not "0 % certain": the interval keeps a non-zero upper end.
+    assert wilson_interval(0.0, 50) == (0.0, pytest.approx(0.071, abs=0.002))
+
+
+def test_reports_show_the_seed_actually_used(study):
+    # Regression: the reports printed study.uncertainty.seed even when --seed (or the web app's seed
+    # box) overrode it, so a reader could not reproduce the run from the report.
+    from ullage.report import mc_report
+
+    s = study.model_copy(deep=True)
+    mc = run_monte_carlo(s, samples=10, seed=42, workers=1)
+    assert mc.seed == 42 != s.uncertainty.seed
+    assert "seed 42" in mc_report(mc) and "from 10 samples" in mc_report(mc)

@@ -86,12 +86,9 @@ def scale_rows(scan: ScanResult) -> list[dict[str, Any]]:
 
 
 def critical_text(scan: ScanResult, mode_id: str) -> str:
-    c = scan.critical[mode_id]
-    if c.status == "lab":
-        return "fails at lab scale"
-    if c.status == "none":
-        return f"none up to {format_volume(max(scan.study.plant.scales))}"
-    return format_volume(c.V)
+    from ullage.report import _critical_text
+
+    return _critical_text(scan.critical[mode_id], max(scan.study.plant.scales))
 
 
 def worst_verdict(scan: ScanResult, V: float) -> str:

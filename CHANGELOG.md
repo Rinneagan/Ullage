@@ -42,6 +42,20 @@ Version numbers follow the roadmap stages in `docs/architecture.md`. Dates are c
   last [check] is gone. The literature review's claim that it has no uncertainty treatment is corrected (it
   checks each input at ±ε, one at a time).
 
+### Engine and reports (after an external review of the architecture)
+- Failing regions: the critical scale now records every failing interval, each edge refined like the
+  onset, not only the first sign change. A mode that fails and then passes again at larger sizes is
+  reported as such ("fails from 42 L to 310 L, passes above 310 L") in the text report, the HTML report and
+  on the Overview card. None of the six cases, nor the example under all four scale-up rules with tip-speed
+  caps of 1 and 2 m/s, shows a recovery today; the check guards against a silent miss.
+- Monte Carlo probabilities carry their sampling uncertainty: a 95 % Wilson interval on the Uncertainty page,
+  and the widest such interval for the run in both reports.
+- Fixed: the reports printed the study file's seed even when `--seed` or the web app's seed box overrode it,
+  so a run could not be reproduced from its report. The seed used is now stored with the result.
+- The HTML report ends with "Reproduce this result": software versions (Ullage, Python, numpy, scipy,
+  pydantic, pint), a SHA-256 fingerprint of the validated study, the size grid, the time and the Monte Carlo
+  sample and seed.
+
 ### Web app
 - The **Reactor simulator** is now 3-D (`src/ullage/web/vessel.py`, `src/ullage/web/equipment.py`). The vessel
   at each scale is a triangle-mesh model built from the screened geometry (T, D, impeller type, batch volume,
